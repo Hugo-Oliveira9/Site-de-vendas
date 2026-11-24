@@ -13,11 +13,15 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -84,6 +88,48 @@ class AnuncioControllerTest {
     }
 
     @Test
+    void filtraPorTipoMetalCondicaoEOrdenacao() throws Exception {
+        mockMvc.perform(get("/api/anuncios")
+                        .param("tipoMetal", "Alumínio")
+                        .param("condicao", "Rebarba / Sucata"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(1))))
+                .andExpect(jsonPath("$[*].tipoMetal", everyItem(is("Alumínio"))))
+                .andExpect(jsonPath("$[*].condicao", everyItem(is("Rebarba / Sucata"))));
+
+        MvcResult ordenadoResult = mockMvc.perform(get("/api/anuncios")
+                        .param("ordenar", "menor_preco"))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode itens = objectMapper.readTree(ordenadoResult.getResponse().getContentAsString());
+        double primeiroPreco = itens.get(0).get("preco").asDouble();
+        double ultimoPreco = itens.get(itens.size() - 1).get("preco").asDouble();
+        org.junit.jupiter.api.Assertions.assertTrue(primeiroPreco <= ultimoPreco);
+    }
+
+    @Test
+    void listaAnunciosPaginados() throws Exception {
+        mockMvc.perform(get("/api/anuncios/paginado")
+                        .param("pagina", "0")
+                        .param("tamanho", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens", hasSize(2)))
+                .andExpect(jsonPath("$.pagina").value(0))
+                .andExpect(jsonPath("$.tamanho").value(2))
+                .andExpect(jsonPath("$.totalItens", greaterThanOrEqualTo(6)))
+                .andExpect(jsonPath("$.totalPaginas", greaterThanOrEqualTo(3)))
+                .andExpect(jsonPath("$.temAnterior").value(false))
+                .andExpect(jsonPath("$.temProxima").value(true));
+
+        mockMvc.perform(get("/api/anuncios/paginado")
+                        .param("pagina", "1")
+                        .param("tamanho", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens", hasSize(2)))
+                .andExpect(jsonPath("$.temAnterior").value(true));
+    }
+
+    @Test
     void publicaAnuncioValidoNormalizandoEstadoEWhatsapp() throws Exception {
         String anuncio = """
                 {
@@ -96,7 +142,10 @@ class AnuncioControllerTest {
                   "cidade": "Campinas",
                   "estado": "sp",
                   "vendedor": "Empresa de teste",
-                  "whatsapp": "(11) 98765-4321"
+                  "whatsapp": "(11) 98765-4321",
+                  "tipoMetal": "Aço inox",
+                  "condicao": "Sobra nova",
+                  "modalidadeEntrega": "Retirada ou entrega"
                 }
                 """;
 
@@ -106,7 +155,10 @@ class AnuncioControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.titulo").value("Retalho de teste"))
                 .andExpect(jsonPath("$.estado").value("SP"))
-                .andExpect(jsonPath("$.whatsapp").value("5511987654321"));
+                .andExpect(jsonPath("$.whatsapp").value("5511987654321"))
+                .andExpect(jsonPath("$.tipoMetal").value("Aço inox"))
+                .andExpect(jsonPath("$.condicao").value("Sobra nova"))
+                .andExpect(jsonPath("$.modalidadeEntrega").value("Retirada ou entrega"));
     }
 
     @Test
@@ -199,5 +251,111 @@ class AnuncioControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.estado").isNotEmpty())
                 .andExpect(jsonPath("$.errors.whatsapp").isNotEmpty());
+    }
+
+    @Test
+    void geraCodigoGerenciamentoSemExporNaConsultaEMarcaComoVendido() throws Exception {
+        String anuncio = """
+                {
+                  "titulo": "Lote para controle de status",
+                  "categoria": "Chapas",
+                  "descricao": "Teste de ciclo de vida ativo/vendido",
+                  "preco": 15.0,
+                  "quantidade": 30,
+                  "unidade": "kg",
+                  "cidade": "Curitiba",
+                  "estado": "PR",
+                  "vendedor": "Sul Metais",
+                  "whatsapp": "41999997777"
+                }
+                """;
+
+        MvcResult created = mockMvc.perform(post("/api/anuncios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(anuncio))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("ATIVO"))
+                .andExpect(jsonPath("$.codigoGerenciamento", startsWith("MN-")))
+                .andReturn();
+
+        JsonNode json = objectMapper.readTree(created.getResponse().getContentAsString());
+        long id = json.get("id").asLong();
+        String codigo = json.get("codigoGerenciamento").asText();
+
+        // Consulta pública nunca expõe código nem hash
+        mockMvc.perform(get("/api/anuncios/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codigoGerenciamento").doesNotExist())
+                .andExpect(jsonPath("$.codigoGerenciamentoHash").doesNotExist());
+
+        // Código inválido retorna 403
+        mockMvc.perform(patch("/api/anuncios/{id}/status", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"codigo\":\"MN-0000-0000\",\"status\":\"VENDIDO\"}"))
+                .andExpect(status().isForbidden());
+
+        // Código válido marca como VENDIDO
+        mockMvc.perform(patch("/api/anuncios/{id}/status", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"codigo\":\"" + codigo + "\",\"status\":\"VENDIDO\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("VENDIDO"));
+
+        // Listagem padrão oculta vendidos, mas incluirVendidos=true exibe
+        mockMvc.perform(get("/api/anuncios").param("busca", "controle de status"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", not(hasItem((int) id))));
+
+        mockMvc.perform(get("/api/anuncios")
+                        .param("busca", "controle de status")
+                        .param("incluirVendidos", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", hasItem((int) id)));
+
+        // Código válido reativa o anúncio
+        mockMvc.perform(patch("/api/anuncios/{id}/status", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"codigo\":\"" + codigo.toLowerCase() + "\",\"status\":\"ATIVO\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ATIVO"));
+    }
+
+    @Test
+    void excluiAnuncioApenasComCodigoValido() throws Exception {
+        String anuncio = """
+                {
+                  "titulo": "Lote temporário para exclusão",
+                  "categoria": "Outros",
+                  "descricao": "Será removido no teste",
+                  "preco": 5.0,
+                  "quantidade": 10,
+                  "unidade": "kg",
+                  "cidade": "Belo Horizonte",
+                  "estado": "MG",
+                  "vendedor": "Minas Aço",
+                  "whatsapp": "31988887777"
+                }
+                """;
+
+        MvcResult created = mockMvc.perform(post("/api/anuncios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(anuncio))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        JsonNode json = objectMapper.readTree(created.getResponse().getContentAsString());
+        long id = json.get("id").asLong();
+        String codigo = json.get("codigoGerenciamento").asText();
+
+        mockMvc.perform(delete("/api/anuncios/{id}", id)
+                        .header("X-Codigo-Gerenciamento", "MN-ERRADO"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/api/anuncios/{id}", id)
+                        .header("X-Codigo-Gerenciamento", codigo))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/anuncios/{id}", id))
+                .andExpect(status().isNotFound());
     }
 }

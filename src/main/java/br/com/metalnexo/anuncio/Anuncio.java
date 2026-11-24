@@ -1,12 +1,17 @@
 package br.com.metalnexo.anuncio;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -77,6 +82,30 @@ public class Anuncio {
     @Column(length = 255)
     private String imagemUrl;
 
+    @Size(max = 40)
+    @Column(length = 40)
+    private String tipoMetal;
+
+    @Size(max = 30)
+    @Column(length = 30)
+    private String condicao;
+
+    @Size(max = 30)
+    @Column(length = 30)
+    private String modalidadeEntrega;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private StatusAnuncio status = StatusAnuncio.ATIVO;
+
+    @JsonIgnore
+    @Column(length = 128)
+    private String codigoGerenciamentoHash;
+
+    @Transient
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String codigoGerenciamento;
+
     @Column(nullable = false)
     private LocalDateTime criadoEm;
 
@@ -86,6 +115,14 @@ public class Anuncio {
     public Anuncio(String titulo, String categoria, String descricao, BigDecimal preco,
                    BigDecimal quantidade, String unidade, String cidade, String estado,
                    String vendedor, String whatsapp) {
+        this(titulo, categoria, descricao, preco, quantidade, unidade, cidade, estado,
+                vendedor, whatsapp, null, null, null);
+    }
+
+    public Anuncio(String titulo, String categoria, String descricao, BigDecimal preco,
+                   BigDecimal quantidade, String unidade, String cidade, String estado,
+                   String vendedor, String whatsapp, String tipoMetal, String condicao,
+                   String modalidadeEntrega) {
         this.titulo = titulo;
         this.categoria = categoria;
         this.descricao = descricao;
@@ -96,12 +133,18 @@ public class Anuncio {
         this.estado = estado;
         this.vendedor = vendedor;
         this.whatsapp = whatsapp;
+        this.tipoMetal = tipoMetal;
+        this.condicao = condicao;
+        this.modalidadeEntrega = modalidadeEntrega;
     }
 
     @PrePersist
     void definirDataDeCriacao() {
         if (criadoEm == null) {
             criadoEm = LocalDateTime.now();
+        }
+        if (status == null) {
+            status = StatusAnuncio.ATIVO;
         }
     }
 
@@ -155,6 +198,54 @@ public class Anuncio {
 
     public void setImagemUrl(String imagemUrl) {
         this.imagemUrl = imagemUrl;
+    }
+
+    public String getTipoMetal() {
+        return tipoMetal;
+    }
+
+    public void setTipoMetal(String tipoMetal) {
+        this.tipoMetal = tipoMetal;
+    }
+
+    public String getCondicao() {
+        return condicao;
+    }
+
+    public void setCondicao(String condicao) {
+        this.condicao = condicao;
+    }
+
+    public String getModalidadeEntrega() {
+        return modalidadeEntrega;
+    }
+
+    public void setModalidadeEntrega(String modalidadeEntrega) {
+        this.modalidadeEntrega = modalidadeEntrega;
+    }
+
+    public StatusAnuncio getStatus() {
+        return status != null ? status : StatusAnuncio.ATIVO;
+    }
+
+    public void setStatus(StatusAnuncio status) {
+        this.status = status;
+    }
+
+    public String getCodigoGerenciamentoHash() {
+        return codigoGerenciamentoHash;
+    }
+
+    public void setCodigoGerenciamentoHash(String codigoGerenciamentoHash) {
+        this.codigoGerenciamentoHash = codigoGerenciamentoHash;
+    }
+
+    public String getCodigoGerenciamento() {
+        return codigoGerenciamento;
+    }
+
+    public void definirCodigoGerenciamentoVisivel(String codigoGerenciamento) {
+        this.codigoGerenciamento = codigoGerenciamento;
     }
 
     public LocalDateTime getCriadoEm() {

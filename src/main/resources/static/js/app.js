@@ -1,6 +1,11 @@
 const listingGrid = document.querySelector("#listing-grid");
 const searchInput = document.querySelector("#search-input");
 const stateFilter = document.querySelector("#state-filter");
+const metalFilter = document.querySelector("#metal-filter");
+const conditionFilter = document.querySelector("#condition-filter");
+const sortFilter = document.querySelector("#sort-filter");
+const showSoldFilter = document.querySelector("#show-sold-filter");
+const clearFiltersBtn = document.querySelector("#clear-filters-btn");
 const searchButton = document.querySelector("#search-button");
 const resultsCount = document.querySelector("#results-count");
 const loadError = document.querySelector("#load-error");
@@ -8,6 +13,15 @@ const listingForm = document.querySelector("#listing-form");
 const formMessage = document.querySelector("#form-message");
 const artIndex = document.querySelector("#art-index");
 const categoryButtons = [...document.querySelectorAll(".filter-chip")];
+
+const managementCodeBox = document.querySelector("#management-code-box");
+const managementCodeValue = document.querySelector("#management-code-value");
+const copyManagementCodeBtn = document.querySelector("#copy-management-code-btn");
+
+const paginationBar = document.querySelector("#pagination-bar");
+const prevPageBtn = document.querySelector("#prev-page-btn");
+const nextPageBtn = document.querySelector("#next-page-btn");
+const paginationInfo = document.querySelector("#pagination-info");
 
 const photoInput = document.querySelector("#photo-input");
 const photoDropzone = document.querySelector("#photo-dropzone");
@@ -21,20 +35,32 @@ const listingModal = document.querySelector("#listing-modal");
 const modalClose = document.querySelector("#modal-close");
 const modalMedia = document.querySelector("#modal-media");
 const modalCategory = document.querySelector("#modal-category");
+const modalStatusBadge = document.querySelector("#modal-status-badge");
 const modalDate = document.querySelector("#modal-date");
 const modalTitle = document.querySelector("#modal-title");
 const modalPrice = document.querySelector("#modal-price");
 const modalUnit = document.querySelector("#modal-unit");
 const modalTotal = document.querySelector("#modal-total");
 const modalDescription = document.querySelector("#modal-description");
+const modalMetal = document.querySelector("#modal-metal");
+const modalCondition = document.querySelector("#modal-condition");
+const modalDelivery = document.querySelector("#modal-delivery");
 const modalLocation = document.querySelector("#modal-location");
 const modalQuantity = document.querySelector("#modal-quantity");
 const modalSeller = document.querySelector("#modal-seller");
 const modalCopyLink = document.querySelector("#modal-copy-link");
 const modalWhatsapp = document.querySelector("#modal-whatsapp");
 
+const modalManage = document.querySelector("#modal-manage");
+const manageCodeInput = document.querySelector("#manage-code-input");
+const manageToggleStatusBtn = document.querySelector("#manage-toggle-status-btn");
+const manageDeleteBtn = document.querySelector("#manage-delete-btn");
+const manageFeedback = document.querySelector("#manage-feedback");
+
+const PAGE_SIZE = 9;
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const ALLOWED_PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const LOCAL_CODES_KEY = "metalnexo_codigos_v1";
 
 const categoryStyles = {
     Retalhos: "art-retalhos",
@@ -54,10 +80,11 @@ const categoryLetters = {
 };
 
 let selectedCategory = "";
+let currentPage = 0;
 let activeRequestController = null;
 let selectedPhotoFile = null;
 let previewObjectUrl = null;
-let currentModalAnuncioId = null;
+let currentModalAnuncio = null;
 const anunciosById = new Map();
 
 const priceFormatter = new Intl.NumberFormat("pt-BR", {
@@ -81,6 +108,35 @@ function escapeHtml(value) {
     })[character]);
 }
 
+function getSavedCodes() {
+    try {
+        return JSON.parse(localStorage.getItem(LOCAL_CODES_KEY) || "{}");
+    } catch {
+        return {};
+    }
+}
+
+function saveManagementCodeLocally(id, codigo) {
+    if (!id || !codigo) return;
+    try {
+        const codes = getSavedCodes();
+        codes[String(id)] = codigo;
+        localStorage.setItem(LOCAL_CODES_KEY, JSON.stringify(codes));
+    } catch {
+        // Ignora caso localStorage esteja indisponível
+    }
+}
+
+function removeSavedCodeLocally(id) {
+    try {
+        const codes = getSavedCodes();
+        delete codes[String(id)];
+        localStorage.setItem(LOCAL_CODES_KEY, JSON.stringify(codes));
+    } catch {
+        // Ignora caso localStorage esteja indisponível
+    }
+}
+
 function buildWhatsappUrl(anuncio) {
     const phone = String(anuncio.whatsapp ?? "").replace(/\D/g, "");
     const message = encodeURIComponent(`Olá! Tenho interesse no anúncio: ${anuncio.titulo}`);
@@ -94,17 +150,21 @@ function formatFileSize(bytes) {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function renderCardMedia(anuncio, showCategoryBadge = true) {
+function renderCardMedia(anuncio, showBadges = true) {
     const category = escapeHtml(anuncio.categoria);
     const style = categoryStyles[anuncio.categoria] ?? "art-retalhos";
     const letter = categoryLetters[anuncio.categoria] ?? "M";
-    const badgeHtml = showCategoryBadge ? `<span class="card-category">${category}</span>` : "";
+    const badgeHtml = showBadges ? `<span class="card-category">${category}</span>` : "";
+    const soldBadgeHtml = showBadges && anuncio.status === "VENDIDO"
+        ? '<span class="card-sold-badge">Vendido</span>'
+        : "";
 
     if (anuncio.imagemUrl) {
         return `
             <div class="card-art has-photo">
                 <img class="card-photo" src="${escapeHtml(anuncio.imagemUrl)}" alt="${escapeHtml(anuncio.titulo)}" loading="lazy">
                 ${badgeHtml}
+                ${soldBadgeHtml}
             </div>`;
     }
 
@@ -112,15 +172,26 @@ function renderCardMedia(anuncio, showCategoryBadge = true) {
         <div class="card-art ${style}" aria-hidden="true">
             <span>${letter}</span>
             ${badgeHtml}
+            ${soldBadgeHtml}
         </div>`;
 }
 
+function renderCardTags(anuncio) {
+    const tags = [anuncio.tipoMetal, anuncio.condicao].filter(Boolean);
+    if (!tags.length) return "";
+    return `<div class="card-tags">${tags.map((tag) => `<span class="card-tag">${escapeHtml(tag)}</span>`).join("")}</div>`;
+}
+
 function createCard(anuncio) {
+    const isSold = anuncio.status === "VENDIDO";
     const whatsappUrl = buildWhatsappUrl(anuncio);
     const location = `${anuncio.cidade} - ${anuncio.estado}`;
+    const actionHtml = isSold
+        ? '<span class="whatsapp-link">Lote vendido</span>'
+        : `<a class="whatsapp-link" href="${whatsappUrl}" target="_blank" rel="noopener noreferrer" aria-label="Conversar com ${escapeHtml(anuncio.vendedor)} pelo WhatsApp">↗ WhatsApp</a>`;
 
     return `
-        <article class="listing-card" data-anuncio-id="${anuncio.id}" tabindex="0" role="button" aria-label="Ver detalhes de ${escapeHtml(anuncio.titulo)}">
+        <article class="listing-card${isSold ? " is-sold" : ""}" data-anuncio-id="${anuncio.id}" tabindex="0" role="button" aria-label="Ver detalhes de ${escapeHtml(anuncio.titulo)}">
             ${renderCardMedia(anuncio, true)}
             <div class="card-body">
                 <div class="card-title-row">
@@ -128,21 +199,38 @@ function createCard(anuncio) {
                     <div class="card-price">${priceFormatter.format(anuncio.preco)}<small>por ${escapeHtml(anuncio.unidade)}</small></div>
                 </div>
                 <p class="card-description">${escapeHtml(anuncio.descricao)}</p>
+                ${renderCardTags(anuncio)}
                 <div class="card-meta">
                     <span class="card-location"><span aria-hidden="true">⌖</span>${escapeHtml(location)}</span>
                     <span class="card-quantity">${escapeHtml(anuncio.quantidade)} ${escapeHtml(anuncio.unidade)}</span>
                 </div>
                 <div class="card-footer">
                     <span class="seller-name">${escapeHtml(anuncio.vendedor)}</span>
-                    <a class="whatsapp-link" href="${whatsappUrl}" target="_blank" rel="noopener noreferrer" aria-label="Conversar com ${escapeHtml(anuncio.vendedor)} pelo WhatsApp">↗ WhatsApp</a>
+                    ${actionHtml}
                 </div>
             </div>
         </article>`;
 }
 
+function renderModalStatus(anuncio) {
+    const isSold = anuncio.status === "VENDIDO";
+    if (modalStatusBadge) {
+        modalStatusBadge.hidden = !isSold;
+    }
+    if (modalWhatsapp) {
+        modalWhatsapp.href = buildWhatsappUrl(anuncio);
+        modalWhatsapp.innerHTML = isSold
+            ? 'Consultar vendedor <span aria-hidden="true">↗</span>'
+            : 'Conversar no WhatsApp <span aria-hidden="true">↗</span>';
+    }
+    if (manageToggleStatusBtn) {
+        manageToggleStatusBtn.textContent = isSold ? "Reativar anúncio" : "Marcar como vendido";
+    }
+}
+
 function openListingModal(anuncio) {
     if (!listingModal) return;
-    currentModalAnuncioId = anuncio.id;
+    currentModalAnuncio = anuncio;
 
     modalMedia.innerHTML = renderCardMedia(anuncio, false);
     modalCategory.textContent = anuncio.categoria;
@@ -157,11 +245,25 @@ function openListingModal(anuncio) {
     modalTotal.textContent = Number.isFinite(totalLote) ? priceFormatter.format(totalLote) : "Sob consulta";
 
     modalDescription.textContent = anuncio.descricao;
+    if (modalMetal) modalMetal.textContent = anuncio.tipoMetal || "Não informado";
+    if (modalCondition) modalCondition.textContent = anuncio.condicao || "Não informada";
+    if (modalDelivery) modalDelivery.textContent = anuncio.modalidadeEntrega || "A combinar";
     modalLocation.textContent = `${anuncio.cidade} - ${anuncio.estado}`;
     modalQuantity.textContent = `${anuncio.quantidade} ${anuncio.unidade}`;
     modalSeller.textContent = anuncio.vendedor;
-    modalWhatsapp.href = buildWhatsappUrl(anuncio);
     modalCopyLink.textContent = "Copiar link";
+
+    renderModalStatus(anuncio);
+
+    if (modalManage) modalManage.open = false;
+    if (manageFeedback) {
+        manageFeedback.textContent = "";
+        delete manageFeedback.dataset.state;
+    }
+    if (manageCodeInput) {
+        const savedCode = getSavedCodes()[String(anuncio.id)] || "";
+        manageCodeInput.value = savedCode;
+    }
 
     if (!listingModal.open) {
         listingModal.showModal();
@@ -172,7 +274,7 @@ function closeListingModal() {
     if (listingModal?.open) {
         listingModal.close();
     }
-    currentModalAnuncioId = null;
+    currentModalAnuncio = null;
 }
 
 function clearPhotoSelection() {
@@ -184,6 +286,36 @@ function clearPhotoSelection() {
     }
     if (photoPreview) photoPreview.hidden = true;
     if (photoDropzone) photoDropzone.hidden = false;
+}
+
+function hasActiveFilters() {
+    return Boolean(
+        searchInput.value.trim()
+        || selectedCategory
+        || (stateFilter && stateFilter.value)
+        || (metalFilter && metalFilter.value)
+        || (conditionFilter && conditionFilter.value)
+        || (showSoldFilter && showSoldFilter.checked)
+        || (sortFilter && sortFilter.value !== "recentes")
+    );
+}
+
+function updateClearFiltersVisibility() {
+    if (clearFiltersBtn) {
+        clearFiltersBtn.hidden = !hasActiveFilters();
+    }
+}
+
+function renderPagination(pageData) {
+    if (!paginationBar) return;
+    if (!pageData || pageData.totalPaginas <= 1) {
+        paginationBar.hidden = true;
+        return;
+    }
+    paginationBar.hidden = false;
+    prevPageBtn.disabled = !pageData.temAnterior;
+    nextPageBtn.disabled = !pageData.temProxima;
+    paginationInfo.textContent = `Página ${pageData.pagina + 1} de ${pageData.totalPaginas}`;
 }
 
 async function optimizePhotoIfNeeded(file) {
@@ -221,34 +353,51 @@ async function loadListings() {
     const controller = new AbortController();
     activeRequestController = controller;
 
+    updateClearFiltersVisibility();
     loadError.hidden = true;
     listingGrid.innerHTML = '<div class="loading-state">Carregando materiais<span>.</span><span>.</span><span>.</span></div>';
 
     const params = new URLSearchParams();
     const searchTerm = searchInput.value.trim();
     const selectedState = stateFilter ? stateFilter.value.trim() : "";
+    const selectedMetal = metalFilter ? metalFilter.value.trim() : "";
+    const selectedCondition = conditionFilter ? conditionFilter.value.trim() : "";
+    const selectedSort = sortFilter ? sortFilter.value.trim() : "recentes";
+    const includeSold = Boolean(showSoldFilter && showSoldFilter.checked);
+
     if (searchTerm) params.set("busca", searchTerm);
     if (selectedCategory) params.set("categoria", selectedCategory);
     if (selectedState) params.set("estado", selectedState);
+    if (selectedMetal) params.set("tipoMetal", selectedMetal);
+    if (selectedCondition) params.set("condicao", selectedCondition);
+    if (includeSold) params.set("incluirVendidos", "true");
+    if (selectedSort) params.set("ordenar", selectedSort);
+    params.set("pagina", String(currentPage));
+    params.set("tamanho", String(PAGE_SIZE));
 
     try {
-        const response = await fetch(`/api/anuncios?${params.toString()}`, { signal: controller.signal });
+        const response = await fetch(`/api/anuncios/paginado?${params.toString()}`, { signal: controller.signal });
         if (!response.ok) throw new Error("Não foi possível carregar os anúncios.");
-        const anuncios = await response.json();
+        const pageData = await response.json();
+        const anuncios = pageData.itens ?? [];
+        const totalItens = pageData.totalItens ?? anuncios.length;
+
         anunciosById.clear();
         anuncios.forEach((item) => anunciosById.set(String(item.id), item));
 
-        resultsCount.textContent = `${anuncios.length} ${anuncios.length === 1 ? "anúncio" : "anúncios"}`;
-        if (artIndex && !searchTerm && !selectedCategory && !selectedState) {
-            const total = String(anuncios.length).padStart(2, "0");
-            artIndex.textContent = anuncios.length > 0 ? `01 — ${total}` : "00 — 00";
+        resultsCount.textContent = `${totalItens} ${totalItens === 1 ? "anúncio" : "anúncios"}`;
+        if (artIndex && !hasActiveFilters()) {
+            const total = String(totalItens).padStart(2, "0");
+            artIndex.textContent = totalItens > 0 ? `01 — ${total}` : "00 — 00";
         }
         listingGrid.innerHTML = anuncios.length
             ? anuncios.map(createCard).join("")
-            : '<div class="empty-state"><strong>Nenhum material por aqui ainda.</strong>Tente outra busca, categoria ou estado.</div>';
+            : '<div class="empty-state"><strong>Nenhum material por aqui ainda.</strong>Tente ajustar os filtros ou a busca.</div>';
+        renderPagination(pageData);
     } catch (error) {
         if (error.name === "AbortError") return;
         listingGrid.innerHTML = "";
+        if (paginationBar) paginationBar.hidden = true;
         loadError.textContent = `${error.message} Confira se o servidor está rodando e tente novamente.`;
         loadError.hidden = false;
         resultsCount.textContent = "";
@@ -257,6 +406,23 @@ async function loadListings() {
             activeRequestController = null;
         }
     }
+}
+
+function reloadFromFirstPage() {
+    currentPage = 0;
+    loadListings();
+}
+
+function resetAllFilters() {
+    selectedCategory = "";
+    currentPage = 0;
+    categoryButtons.forEach((item) => item.classList.toggle("selected", !item.dataset.category));
+    searchInput.value = "";
+    if (stateFilter) stateFilter.value = "";
+    if (metalFilter) metalFilter.value = "";
+    if (conditionFilter) conditionFilter.value = "";
+    if (showSoldFilter) showSoldFilter.checked = false;
+    if (sortFilter) sortFilter.value = "recentes";
 }
 
 async function openAnuncioFromUrlIfPresent() {
@@ -272,23 +438,47 @@ async function openAnuncioFromUrlIfPresent() {
     }
 }
 
-searchButton.addEventListener("click", loadListings);
+searchButton.addEventListener("click", reloadFromFirstPage);
 searchInput.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") loadListings();
+    if (event.key === "Enter") reloadFromFirstPage();
 });
-if (stateFilter) {
-    stateFilter.addEventListener("change", loadListings);
+if (stateFilter) stateFilter.addEventListener("change", reloadFromFirstPage);
+if (metalFilter) metalFilter.addEventListener("change", reloadFromFirstPage);
+if (conditionFilter) conditionFilter.addEventListener("change", reloadFromFirstPage);
+if (showSoldFilter) showSoldFilter.addEventListener("change", reloadFromFirstPage);
+if (sortFilter) sortFilter.addEventListener("change", reloadFromFirstPage);
+if (clearFiltersBtn) {
+    clearFiltersBtn.addEventListener("click", () => {
+        resetAllFilters();
+        loadListings();
+    });
+}
+if (prevPageBtn) {
+    prevPageBtn.addEventListener("click", () => {
+        if (currentPage > 0) {
+            currentPage -= 1;
+            loadListings();
+            document.querySelector("#anuncios").scrollIntoView({ behavior: "smooth" });
+        }
+    });
+}
+if (nextPageBtn) {
+    nextPageBtn.addEventListener("click", () => {
+        currentPage += 1;
+        loadListings();
+        document.querySelector("#anuncios").scrollIntoView({ behavior: "smooth" });
+    });
 }
 categoryButtons.forEach((button) => {
     button.addEventListener("click", () => {
         selectedCategory = button.dataset.category;
         categoryButtons.forEach((item) => item.classList.toggle("selected", item === button));
-        loadListings();
+        reloadFromFirstPage();
     });
 });
 
 listingGrid.addEventListener("click", (event) => {
-    if (event.target.closest(".whatsapp-link")) return;
+    if (event.target.closest("a.whatsapp-link")) return;
     const card = event.target.closest(".listing-card");
     if (!card) return;
     const anuncio = anunciosById.get(card.dataset.anuncioId);
@@ -298,7 +488,7 @@ listingGrid.addEventListener("click", (event) => {
 listingGrid.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" && event.key !== " ") return;
     const card = event.target.closest(".listing-card");
-    if (!card || event.target.closest(".whatsapp-link")) return;
+    if (!card || event.target.closest("a.whatsapp-link")) return;
     event.preventDefault();
     const anuncio = anunciosById.get(card.dataset.anuncioId);
     if (anuncio) openListingModal(anuncio);
@@ -314,8 +504,8 @@ if (listingModal) {
 }
 if (modalCopyLink) {
     modalCopyLink.addEventListener("click", async () => {
-        if (!currentModalAnuncioId) return;
-        const shareUrl = `${window.location.origin}/?anuncio=${currentModalAnuncioId}`;
+        if (!currentModalAnuncio) return;
+        const shareUrl = `${window.location.origin}/?anuncio=${currentModalAnuncio.id}`;
         try {
             await navigator.clipboard.writeText(shareUrl);
             modalCopyLink.textContent = "Link copiado!";
@@ -325,6 +515,109 @@ if (modalCopyLink) {
         setTimeout(() => {
             modalCopyLink.textContent = "Copiar link";
         }, 2200);
+    });
+}
+
+if (copyManagementCodeBtn) {
+    copyManagementCodeBtn.addEventListener("click", async () => {
+        const code = managementCodeValue?.textContent?.trim();
+        if (!code) return;
+        try {
+            await navigator.clipboard.writeText(code);
+            copyManagementCodeBtn.textContent = "Código copiado!";
+        } catch {
+            copyManagementCodeBtn.textContent = code;
+        }
+        setTimeout(() => {
+            copyManagementCodeBtn.textContent = "Copiar código";
+        }, 2200);
+    });
+}
+
+if (manageToggleStatusBtn) {
+    manageToggleStatusBtn.addEventListener("click", async () => {
+        if (!currentModalAnuncio) return;
+        const codigo = manageCodeInput?.value?.trim();
+        if (!codigo) {
+            manageFeedback.textContent = "Digite o código de gerenciamento do anúncio.";
+            manageFeedback.dataset.state = "error";
+            manageCodeInput?.focus();
+            return;
+        }
+
+        const novoStatus = currentModalAnuncio.status === "VENDIDO" ? "ATIVO" : "VENDIDO";
+        manageToggleStatusBtn.disabled = true;
+        manageDeleteBtn.disabled = true;
+        manageFeedback.textContent = "Atualizando status...";
+        delete manageFeedback.dataset.state;
+
+        try {
+            const response = await fetch(`/api/anuncios/${currentModalAnuncio.id}/status`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ codigo, status: novoStatus })
+            });
+            if (!response.ok) {
+                const details = await response.json().catch(() => null);
+                throw new Error(details?.message || "Não foi possível atualizar o status.");
+            }
+            const atualizado = await response.json();
+            currentModalAnuncio = atualizado;
+            saveManagementCodeLocally(atualizado.id, codigo);
+            renderModalStatus(atualizado);
+            manageFeedback.textContent = novoStatus === "VENDIDO"
+                ? "Anúncio marcado como vendido!"
+                : "Anúncio reativado no mural!";
+            manageFeedback.dataset.state = "success";
+            await loadListings();
+        } catch (error) {
+            manageFeedback.textContent = error.message;
+            manageFeedback.dataset.state = "error";
+        } finally {
+            manageToggleStatusBtn.disabled = false;
+            manageDeleteBtn.disabled = false;
+        }
+    });
+}
+
+if (manageDeleteBtn) {
+    manageDeleteBtn.addEventListener("click", async () => {
+        if (!currentModalAnuncio) return;
+        const codigo = manageCodeInput?.value?.trim();
+        if (!codigo) {
+            manageFeedback.textContent = "Digite o código de gerenciamento para excluir.";
+            manageFeedback.dataset.state = "error";
+            manageCodeInput?.focus();
+            return;
+        }
+        if (!window.confirm(`Tem certeza que deseja excluir o anúncio "${currentModalAnuncio.titulo}"? Esta ação não pode ser desfeita.`)) {
+            return;
+        }
+
+        manageToggleStatusBtn.disabled = true;
+        manageDeleteBtn.disabled = true;
+        manageFeedback.textContent = "Excluindo anúncio...";
+        delete manageFeedback.dataset.state;
+
+        try {
+            const response = await fetch(`/api/anuncios/${currentModalAnuncio.id}`, {
+                method: "DELETE",
+                headers: { "X-Codigo-Gerenciamento": codigo }
+            });
+            if (!response.ok) {
+                const details = await response.json().catch(() => null);
+                throw new Error(details?.message || "Não foi possível excluir o anúncio.");
+            }
+            removeSavedCodeLocally(currentModalAnuncio.id);
+            closeListingModal();
+            await loadListings();
+        } catch (error) {
+            manageFeedback.textContent = error.message;
+            manageFeedback.dataset.state = "error";
+        } finally {
+            manageToggleStatusBtn.disabled = false;
+            manageDeleteBtn.disabled = false;
+        }
     });
 }
 
@@ -385,6 +678,7 @@ listingForm.addEventListener("submit", async (event) => {
     anuncio.whatsapp = anuncio.whatsapp.trim();
 
     submitButton.disabled = true;
+    if (managementCodeBox) managementCodeBox.hidden = true;
     formMessage.textContent = "Publicando seu anúncio...";
     formMessage.dataset.state = "loading";
 
@@ -430,12 +724,19 @@ listingForm.addEventListener("submit", async (event) => {
             formMessage.dataset.state = "success";
         }
 
-        selectedCategory = "";
-        categoryButtons.forEach((item) => item.classList.toggle("selected", !item.dataset.category));
-        searchInput.value = "";
-        if (stateFilter) stateFilter.value = "";
+        if (created?.codigoGerenciamento && managementCodeBox && managementCodeValue) {
+            saveManagementCodeLocally(created.id, created.codigoGerenciamento);
+            managementCodeValue.textContent = created.codigoGerenciamento;
+            managementCodeBox.hidden = false;
+        }
+
+        resetAllFilters();
         await loadListings();
-        document.querySelector("#anuncios").scrollIntoView({ behavior: "smooth" });
+        if (managementCodeBox && !managementCodeBox.hidden) {
+            managementCodeBox.scrollIntoView({ behavior: "smooth", block: "center" });
+        } else {
+            document.querySelector("#anuncios").scrollIntoView({ behavior: "smooth" });
+        }
     } catch (error) {
         formMessage.textContent = `Não foi possível publicar: ${error.message}`;
         formMessage.dataset.state = "error";

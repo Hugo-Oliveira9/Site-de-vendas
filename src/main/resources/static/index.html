@@ -9,8 +9,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/styles.css?v=3">
-    <script src="/js/app.js?v=3" defer></script>
+    <link rel="stylesheet" href="/css/styles.css?v=5">
+    <script src="/js/app.js?v=5" defer></script>
 </head>
 <body>
     <header class="site-header">
@@ -113,9 +113,53 @@
                     <span class="results-count" id="results-count" aria-live="polite"></span>
                 </div>
 
+                <div class="tech-filters" aria-label="Filtros técnicos e ordenação">
+                    <label class="tech-filter-item">
+                        <span>Metal</span>
+                        <select id="metal-filter">
+                            <option value="">Todos os metais</option>
+                            <option value="Aço carbono">Aço carbono</option>
+                            <option value="Aço inox">Aço inox</option>
+                            <option value="Alumínio">Alumínio</option>
+                            <option value="Galvanizado">Galvanizado</option>
+                            <option value="Cobre">Cobre</option>
+                            <option value="Latão">Latão</option>
+                            <option value="Ferro">Ferro</option>
+                            <option value="Outro">Outro</option>
+                        </select>
+                    </label>
+                    <label class="tech-filter-item">
+                        <span>Condição</span>
+                        <select id="condition-filter">
+                            <option value="">Todas as condições</option>
+                            <option value="Sobra nova">Sobra nova</option>
+                            <option value="Usado">Usado</option>
+                            <option value="Rebarba / Sucata">Rebarba / Sucata</option>
+                        </select>
+                    </label>
+                    <label class="tech-filter-item">
+                        <span>Ordenar</span>
+                        <select id="sort-filter">
+                            <option value="recentes">Mais recentes</option>
+                            <option value="menor_preco">Menor preço</option>
+                            <option value="maior_preco">Maior preço</option>
+                        </select>
+                    </label>
+                    <label class="tech-toggle">
+                        <input id="show-sold-filter" type="checkbox">
+                        <span>Mostrar vendidos</span>
+                    </label>
+                    <button class="clear-filters-btn" id="clear-filters-btn" type="button" hidden>Limpar filtros</button>
+                </div>
+
                 <div class="listing-grid" id="listing-grid" aria-live="polite">
                     <div class="loading-state">Carregando materiais<span>.</span><span>.</span><span>.</span></div>
                 </div>
+                <nav class="pagination-bar" id="pagination-bar" aria-label="Paginação de anúncios" hidden>
+                    <button class="button button-outline pagination-btn" id="prev-page-btn" type="button">← Anterior</button>
+                    <span class="pagination-info" id="pagination-info"></span>
+                    <button class="button button-outline pagination-btn" id="next-page-btn" type="button">Próxima →</button>
+                </nav>
                 <p class="error-message" id="load-error" role="alert" hidden></p>
             </div>
         </section>
@@ -154,6 +198,36 @@
                                 <option value="">Selecione</option>
                                 <option>Retalhos</option><option>Chapas</option><option>Tubos</option>
                                 <option>Perfis</option><option>Rebarbas</option><option>Outros</option>
+                            </select>
+                        </label>
+                    </div>
+                    <div class="form-row form-row-specs">
+                        <label>Tipo de metal
+                            <select name="tipoMetal" required>
+                                <option value="">Selecione</option>
+                                <option value="Aço carbono">Aço carbono</option>
+                                <option value="Aço inox">Aço inox</option>
+                                <option value="Alumínio">Alumínio</option>
+                                <option value="Galvanizado">Galvanizado</option>
+                                <option value="Cobre">Cobre</option>
+                                <option value="Latão">Latão</option>
+                                <option value="Ferro">Ferro</option>
+                                <option value="Outro">Outro</option>
+                            </select>
+                        </label>
+                        <label>Condição
+                            <select name="condicao" required>
+                                <option value="">Selecione</option>
+                                <option value="Sobra nova">Sobra nova</option>
+                                <option value="Usado">Usado</option>
+                                <option value="Rebarba / Sucata">Rebarba / Sucata</option>
+                            </select>
+                        </label>
+                        <label>Retirada / Entrega
+                            <select name="modalidadeEntrega" required>
+                                <option value="Retirada no local">Retirada no local</option>
+                                <option value="Entrega disponível">Entrega disponível</option>
+                                <option value="Retirada ou entrega">Retirada ou entrega</option>
                             </select>
                         </label>
                     </div>
@@ -207,6 +281,17 @@
                         <p id="form-message" aria-live="polite">Seus dados ficam visíveis para quem acessar o anúncio.</p>
                         <button class="button button-accent" type="submit">Publicar anúncio <span aria-hidden="true">↗</span></button>
                     </div>
+                    <div class="management-code-box" id="management-code-box" hidden>
+                        <div class="management-code-header">
+                            <strong>Guarde seu código de gerenciamento</strong>
+                            <a class="text-link" href="#anuncios">Ver no mural ↑</a>
+                        </div>
+                        <p>Use este código nos detalhes do anúncio para marcar o lote como <strong>Vendido</strong> ou excluí-lo quando quiser.</p>
+                        <div class="management-code-row">
+                            <code id="management-code-value"></code>
+                            <button class="button button-outline management-copy-btn" id="copy-management-code-btn" type="button">Copiar código</button>
+                        </div>
+                    </div>
                 </form>
             </div>
         </section>
@@ -230,6 +315,7 @@
             <div class="modal-content">
                 <div class="modal-header-meta">
                     <span class="modal-badge" id="modal-category"></span>
+                    <span class="modal-status-badge" id="modal-status-badge" hidden>Vendido</span>
                     <span class="modal-date" id="modal-date"></span>
                 </div>
                 <h2 class="modal-title" id="modal-title"></h2>
@@ -245,6 +331,9 @@
                 </div>
                 <p class="modal-description" id="modal-description"></p>
                 <dl class="modal-specs">
+                    <div><dt>Tipo de metal</dt><dd id="modal-metal"></dd></div>
+                    <div><dt>Condição</dt><dd id="modal-condition"></dd></div>
+                    <div><dt>Retirada / Entrega</dt><dd id="modal-delivery"></dd></div>
                     <div><dt>Localização</dt><dd id="modal-location"></dd></div>
                     <div><dt>Quantidade</dt><dd id="modal-quantity"></dd></div>
                     <div><dt>Vendedor</dt><dd id="modal-seller"></dd></div>
@@ -253,6 +342,20 @@
                     <button class="button button-outline" id="modal-copy-link" type="button">Copiar link</button>
                     <a class="button button-accent modal-whatsapp" id="modal-whatsapp" href="#" target="_blank" rel="noopener noreferrer">Conversar no WhatsApp <span aria-hidden="true">↗</span></a>
                 </div>
+                <details class="modal-manage" id="modal-manage">
+                    <summary>Sou o anunciante — Gerenciar anúncio</summary>
+                    <div class="modal-manage-body">
+                        <label class="manage-code-label">
+                            Código de gerenciamento
+                            <input id="manage-code-input" type="text" maxlength="20" placeholder="Ex.: MN-XXXX-XXXX" autocomplete="off">
+                        </label>
+                        <div class="manage-buttons">
+                            <button class="button button-dark manage-btn" id="manage-toggle-status-btn" type="button">Marcar como vendido</button>
+                            <button class="button button-danger-outline manage-btn" id="manage-delete-btn" type="button">Excluir anúncio</button>
+                        </div>
+                        <p class="manage-feedback" id="manage-feedback" aria-live="polite"></p>
+                    </div>
+                </details>
             </div>
         </div>
     </dialog>

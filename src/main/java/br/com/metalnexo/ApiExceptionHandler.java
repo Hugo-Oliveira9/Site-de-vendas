@@ -1,6 +1,7 @@
 package br.com.metalnexo;
 
 import br.com.metalnexo.anuncio.AnuncioNaoEncontradoException;
+import br.com.metalnexo.anuncio.CodigoAcessoInvalidoException;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -65,6 +66,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(AnuncioNaoEncontradoException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ApiErrorResponse handleNotFound(AnuncioNaoEncontradoException ex) {
+        return new ApiErrorResponse(ex.getMessage(), Map.of());
+    }
+
+    @ExceptionHandler(CodigoAcessoInvalidoException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ApiErrorResponse handleForbidden(CodigoAcessoInvalidoException ex) {
         return new ApiErrorResponse(ex.getMessage(), Map.of());
     }
 

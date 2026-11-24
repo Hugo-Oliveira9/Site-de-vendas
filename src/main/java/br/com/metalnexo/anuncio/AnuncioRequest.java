@@ -52,5 +52,14 @@ public record AnuncioRequest(
         @Pattern(
                 regexp = "^(?=[+\\d\\s().-]+$)(?:\\D*\\d){10,13}\\D*$",
                 message = "Informe um WhatsApp válido com DDD (10 a 13 dígitos).")
-        String whatsapp) {
+        String whatsapp,
+
+        @Size(max = 40, message = "O tipo de metal pode ter no máximo 40 caracteres.")
+        String tipoMetal,
+
+        @Size(max = 30, message = "A condição pode ter no máximo 30 caracteres.")
+        String condicao,
+
+        @Size(max = 30, message = "A modalidade de entrega pode ter no máximo 30 caracteres.")
+        String modalidadeEntrega) {
 }

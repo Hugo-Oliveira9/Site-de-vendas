@@ -27,12 +27,12 @@ Os anúncios iniciais usam um número fictício de WhatsApp como exemplo. Substi
 
 ## API
 
-- `GET /api/anuncios`: lista os anúncios.
+- `GET /api/anuncios`: lista os anúncios ativos (aceita `busca`, `categoria`, `estado`, `tipoMetal`, `condicao`, `incluirVendidos=true` e `ordenar` = `recentes` | `menor_preco` | `maior_preco`).
+- `GET /api/anuncios/paginado`: retorna os anúncios paginados (`pagina`, `tamanho` + os mesmos filtros e ordenação).
 - `GET /api/anuncios/{id}`: retorna os detalhes de um anúncio específico.
-- `GET /api/anuncios?busca=chapa`: busca por título, descrição, categoria, cidade ou vendedor.
-- `GET /api/anuncios?categoria=Tubos`: filtra por categoria.
-- `GET /api/anuncios?estado=SP`: filtra por estado (UF).
-- `POST /api/anuncios`: cria um anúncio. Envie `titulo`, `categoria`, `descricao`, `preco`, `quantidade`, `unidade`, `cidade`, `estado` (UF válida), `vendedor` e `whatsapp` (10 a 13 dígitos com DDD, formatado ou somente números) em JSON.
+- `POST /api/anuncios`: cria um anúncio e retorna o `codigoGerenciamento` (exibido apenas na criação) para gestão futura.
 - `POST /api/anuncios/{id}/imagem`: faz upload de uma foto do material (`multipart/form-data`, campo `arquivo`, formatos JPG/PNG/WebP até 5 MB). As imagens são salvas em `./uploads/` e servidas em `/uploads/{arquivo}`.
+- `PATCH /api/anuncios/{id}/status`: altera o status entre `ATIVO` e `VENDIDO` enviando `{"codigo": "MN-XXXX-XXXX", "status": "VENDIDO"}`.
+- `DELETE /api/anuncios/{id}`: exclui o anúncio (e sua foto local) enviando o cabeçalho `X-Codigo-Gerenciamento: MN-XXXX-XXXX`.
 
 O banco H2 é persistido em `metalnexo.mv.db`, e seis anúncios de exemplo são inseridos automaticamente na primeira inicialização.
