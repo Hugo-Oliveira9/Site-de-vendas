@@ -2,6 +2,8 @@
 /uploads/
 /metalnexo.mv.db
 /metalnexo.trace.db
+.env
+.env.local
 /.idea/
 *.iml
 /.vscode/

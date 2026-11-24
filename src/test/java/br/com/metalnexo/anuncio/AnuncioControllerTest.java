@@ -28,7 +28,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:metalnexo-test;DB_CLOSE_DELAY=-1",
-        "metalnexo.uploads.dir=target/test-uploads"
+        "metalnexo.uploads.dir=target/test-uploads",
+        "metalnexo.ratelimit.enabled=false"
 })
 @AutoConfigureMockMvc
 class AnuncioControllerTest {

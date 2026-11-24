@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: metalnexo
+    runtime: docker
+    plan: free
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DB_HOST
+        fromDatabase:
+          name: metalnexo-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: metalnexo-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: metalnexo-db
+          property: database
+      - key: SPRING_DATASOURCE_USERNAME
+        fromDatabase:
+          name: metalnexo-db
+          property: user
+      - key: SPRING_DATASOURCE_PASSWORD
+        fromDatabase:
+          name: metalnexo-db
+          property: password
+      - key: METALNEXO_UPLOADS_DIR
+        value: /app/uploads
+      - key: METALNEXO_RATE_LIMIT_PER_MIN
+        value: "15"
+
+databases:
+  - name: metalnexo-db
+    databaseName: metalnexo
+    user: metalnexo
+    plan: free
