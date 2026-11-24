@@ -1,27 +1,44 @@
 package br.com.metalnexo.anuncio;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:metalnexo-test;DB_CLOSE_DELAY=-1")
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:metalnexo-test;DB_CLOSE_DELAY=-1",
+        "metalnexo.uploads.dir=target/test-uploads"
+})
 @AutoConfigureMockMvc
 class AnuncioControllerTest {
 
+    private static final byte[] PNG_MINIMO_VALIDO = new byte[] {
+            (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+            0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52
+    };
+
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @Test
     void listaAnunciosDeExemplo() throws Exception {
@@ -30,6 +47,24 @@ class AnuncioControllerTest {
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(6))))
                 .andExpect(jsonPath("$[0].titulo").isNotEmpty());
+    }
+
+    @Test
+    void buscaAnuncioPorIdERetorna404QuandoInexistente() throws Exception {
+        MvcResult listaResult = mockMvc.perform(get("/api/anuncios"))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode lista = objectMapper.readTree(listaResult.getResponse().getContentAsString());
+        long primeiroId = lista.get(0).get("id").asLong();
+
+        mockMvc.perform(get("/api/anuncios/{id}", primeiroId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(primeiroId))
+                .andExpect(jsonPath("$.titulo").isNotEmpty());
+
+        mockMvc.perform(get("/api/anuncios/{id}", 999999L))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").isNotEmpty());
     }
 
     @Test
@@ -72,6 +107,62 @@ class AnuncioControllerTest {
                 .andExpect(jsonPath("$.titulo").value("Retalho de teste"))
                 .andExpect(jsonPath("$.estado").value("SP"))
                 .andExpect(jsonPath("$.whatsapp").value("5511987654321"));
+    }
+
+    @Test
+    void fazUploadDeImagemValidaEAtualizaAnuncio() throws Exception {
+        String anuncio = """
+                {
+                  "titulo": "Chapa com foto",
+                  "categoria": "Chapas",
+                  "descricao": "Lote com foto real do material",
+                  "preco": 14.0,
+                  "quantidade": 10,
+                  "unidade": "kg",
+                  "cidade": "Sorocaba",
+                  "estado": "SP",
+                  "vendedor": "Aço Forte",
+                  "whatsapp": "11999998888"
+                }
+                """;
+
+        MvcResult createdResult = mockMvc.perform(post("/api/anuncios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(anuncio))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        long id = objectMapper.readTree(createdResult.getResponse().getContentAsString()).get("id").asLong();
+        MockMultipartFile arquivoPng = new MockMultipartFile(
+                "arquivo", "chapa.png", "image/png", PNG_MINIMO_VALIDO);
+
+        MvcResult uploadResult = mockMvc.perform(multipart("/api/anuncios/{id}/imagem", id)
+                        .file(arquivoPng))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.imagemUrl", startsWith("/uploads/")))
+                .andReturn();
+
+        String imagemUrl = objectMapper.readTree(uploadResult.getResponse().getContentAsString())
+                .get("imagemUrl").asText();
+
+        mockMvc.perform(get(imagemUrl))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void rejeitaArquivoQueNaoEhImagemNoUpload() throws Exception {
+        MvcResult listaResult = mockMvc.perform(get("/api/anuncios"))
+                .andExpect(status().isOk())
+                .andReturn();
+        long id = objectMapper.readTree(listaResult.getResponse().getContentAsString()).get(0).get("id").asLong();
+
+        MockMultipartFile arquivoFalso = new MockMultipartFile(
+                "arquivo", "falso.jpg", "image/jpeg", "isto nao e uma imagem".getBytes());
+
+        mockMvc.perform(multipart("/api/anuncios/{id}/imagem", id)
+                        .file(arquivoFalso))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").isNotEmpty());
     }
 
     @Test

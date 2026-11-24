@@ -73,6 +73,10 @@ public class Anuncio {
     @Column(nullable = false, length = 20)
     private String whatsapp;
 
+    @Size(max = 255)
+    @Column(length = 255)
+    private String imagemUrl;
+
     @Column(nullable = false)
     private LocalDateTime criadoEm;
 
@@ -143,6 +147,14 @@ public class Anuncio {
 
     public String getWhatsapp() {
         return whatsapp;
+    }
+
+    public String getImagemUrl() {
+        return imagemUrl;
+    }
+
+    public void setImagemUrl(String imagemUrl) {
+        this.imagemUrl = imagemUrl;
     }
 
     public LocalDateTime getCriadoEm() {

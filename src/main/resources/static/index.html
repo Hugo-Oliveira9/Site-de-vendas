@@ -9,8 +9,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/styles.css?v=2">
-    <script src="/js/app.js" defer></script>
+    <link rel="stylesheet" href="/css/styles.css?v=3">
+    <script src="/js/app.js?v=3" defer></script>
 </head>
 <body>
     <header class="site-header">
@@ -184,6 +184,25 @@
                         <label>Nome da empresa<input name="vendedor" maxlength="100" placeholder="Ex.: Metalúrgica Horizonte" required></label>
                         <label>WhatsApp com DDD<input name="whatsapp" type="tel" maxlength="20" placeholder="(11) 99999-9999" required></label>
                     </div>
+                    <div class="photo-field">
+                        <span class="field-title">Foto do material (opcional)</span>
+                        <label class="photo-dropzone" id="photo-dropzone" for="photo-input">
+                            <input id="photo-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+                            <span class="photo-dropzone-icon" aria-hidden="true">＋</span>
+                            <span class="photo-dropzone-copy">
+                                <strong>Selecionar foto real do lote</strong>
+                                <small>JPG, PNG ou WebP até 5 MB — aumenta a confiança dos compradores</small>
+                            </span>
+                        </label>
+                        <div class="photo-preview" id="photo-preview" hidden>
+                            <img id="photo-preview-img" src="" alt="Pré-visualização da foto selecionada">
+                            <div class="photo-preview-info">
+                                <strong id="photo-preview-name"></strong>
+                                <small id="photo-preview-size"></small>
+                                <button class="photo-remove-btn" id="photo-remove-btn" type="button">Remover foto</button>
+                            </div>
+                        </div>
+                    </div>
                     <div class="form-submit-row">
                         <p id="form-message" aria-live="polite">Seus dados ficam visíveis para quem acessar o anúncio.</p>
                         <button class="button button-accent" type="submit">Publicar anúncio <span aria-hidden="true">↗</span></button>
@@ -203,5 +222,39 @@
             <span>© 2026 METALNEXO</span>
         </div>
     </footer>
+
+    <dialog class="listing-modal" id="listing-modal" aria-labelledby="modal-title">
+        <div class="modal-card">
+            <button class="modal-close" id="modal-close" type="button" aria-label="Fechar detalhes">×</button>
+            <div class="modal-media" id="modal-media"></div>
+            <div class="modal-content">
+                <div class="modal-header-meta">
+                    <span class="modal-badge" id="modal-category"></span>
+                    <span class="modal-date" id="modal-date"></span>
+                </div>
+                <h2 class="modal-title" id="modal-title"></h2>
+                <div class="modal-pricing">
+                    <div class="modal-unit-price">
+                        <strong id="modal-price"></strong>
+                        <span id="modal-unit"></span>
+                    </div>
+                    <div class="modal-total-price">
+                        <small>Valor estimado do lote</small>
+                        <strong id="modal-total"></strong>
+                    </div>
+                </div>
+                <p class="modal-description" id="modal-description"></p>
+                <dl class="modal-specs">
+                    <div><dt>Localização</dt><dd id="modal-location"></dd></div>
+                    <div><dt>Quantidade</dt><dd id="modal-quantity"></dd></div>
+                    <div><dt>Vendedor</dt><dd id="modal-seller"></dd></div>
+                </dl>
+                <div class="modal-actions">
+                    <button class="button button-outline" id="modal-copy-link" type="button">Copiar link</button>
+                    <a class="button button-accent modal-whatsapp" id="modal-whatsapp" href="#" target="_blank" rel="noopener noreferrer">Conversar no WhatsApp <span aria-hidden="true">↗</span></a>
+                </div>
+            </div>
+        </div>
+    </dialog>
 </body>
 </html>

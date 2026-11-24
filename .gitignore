@@ -1,4 +1,5 @@
 /target/
+/uploads/
 /metalnexo.mv.db
 /metalnexo.trace.db
 /.idea/

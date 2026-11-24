@@ -1,5 +1,6 @@
 package br.com.metalnexo;
 
+import br.com.metalnexo.anuncio.AnuncioNaoEncontradoException;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -8,6 +9,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -46,6 +48,24 @@ public class ApiExceptionHandler {
         return new ApiErrorResponse(
                 "Formato dos dados inválido. Verifique números e campos preenchidos.",
                 Map.of());
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiErrorResponse handleIllegalArgument(IllegalArgumentException ex) {
+        return new ApiErrorResponse(ex.getMessage(), Map.of());
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiErrorResponse handleMaxUploadSize() {
+        return new ApiErrorResponse("A imagem deve ter no máximo 5 MB.", Map.of());
+    }
+
+    @ExceptionHandler(AnuncioNaoEncontradoException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ApiErrorResponse handleNotFound(AnuncioNaoEncontradoException ex) {
+        return new ApiErrorResponse(ex.getMessage(), Map.of());
     }
 
     public record ApiErrorResponse(String message, Map<String, String> errors) {
