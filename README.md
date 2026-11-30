@@ -57,3 +57,4 @@ Acesse `http://localhost:8080`. Os dados do PostgreSQL e as fotos em `/app/uploa
 2. No **Render**, crie um **Blueprint** apontando para o repositório (ele lerá o arquivo `render.yaml` automaticamente, criando o serviço Docker + banco PostgreSQL com `DB_HOST`, `DB_PORT`, `DB_NAME`, usuário e senha já conectados em JDBC).
 3. Em produção, `metalnexo.seed.enabled=false` evita inserir os anúncios de exemplo com telefone fictício.
 4. Para fotos permanentes em servidores sem disco persistente (plano gratuito do Render), monte um Persistent Disk em `/app/uploads` ou implemente uma classe `CloudImagemStorage` (Cloudflare R2 / S3 / Cloudinary) usando a interface `ImagemStorage`.
+"# Site-de-vendas" 
