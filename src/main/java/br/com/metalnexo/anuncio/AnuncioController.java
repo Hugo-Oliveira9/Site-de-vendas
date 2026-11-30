@@ -55,11 +55,11 @@ public class AnuncioController {
             @RequestParam(required = false, defaultValue = "recentes") String ordenar) {
         Pageable pageable = Pageable.unpaged(resolverOrdenacao(ordenar));
         return repository.buscar(
-                normalizarFiltro(busca),
-                normalizarFiltro(categoria),
-                normalizarFiltro(estado),
-                normalizarFiltro(tipoMetal),
-                normalizarFiltro(condicao),
+                normalizarBuscaLike(busca),
+                normalizarFiltroLower(categoria),
+                normalizarFiltroLower(estado),
+                normalizarFiltroLower(tipoMetal),
+                normalizarFiltroLower(condicao),
                 incluirVendidos,
                 StatusAnuncio.ATIVO,
                 pageable).getContent();
@@ -81,11 +81,11 @@ public class AnuncioController {
         Pageable pageable = PageRequest.of(paginaSegura, tamanhoSeguro, resolverOrdenacao(ordenar));
 
         Page<Anuncio> resultado = repository.buscar(
-                normalizarFiltro(busca),
-                normalizarFiltro(categoria),
-                normalizarFiltro(estado),
-                normalizarFiltro(tipoMetal),
-                normalizarFiltro(condicao),
+                normalizarBuscaLike(busca),
+                normalizarFiltroLower(categoria),
+                normalizarFiltroLower(estado),
+                normalizarFiltroLower(tipoMetal),
+                normalizarFiltroLower(condicao),
                 incluirVendidos,
                 StatusAnuncio.ATIVO,
                 pageable);
@@ -194,6 +194,20 @@ public class AnuncioController {
             return null;
         }
         return valor.trim();
+    }
+
+    private String normalizarFiltroLower(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return "";
+        }
+        return valor.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private String normalizarBuscaLike(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return "";
+        }
+        return "%" + valor.trim().toLowerCase(Locale.ROOT) + "%";
     }
 
     private String normalizarWhatsapp(String whatsapp) {

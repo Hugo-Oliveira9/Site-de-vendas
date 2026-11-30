@@ -17,17 +17,17 @@ public interface AnuncioRepository extends JpaRepository<Anuncio, Long> {
     @Query("""
             SELECT a FROM Anuncio a
             WHERE (:incluirVendidos = true OR a.status IS NULL OR a.status = :statusAtivo)
-              AND (:categoria IS NULL OR LOWER(a.categoria) = LOWER(:categoria))
-              AND (:estado IS NULL OR LOWER(a.estado) = LOWER(:estado))
-              AND (:tipoMetal IS NULL OR LOWER(COALESCE(a.tipoMetal, '')) = LOWER(:tipoMetal))
-              AND (:condicao IS NULL OR LOWER(COALESCE(a.condicao, '')) = LOWER(:condicao))
-              AND (:busca IS NULL
-                   OR LOWER(a.titulo) LIKE LOWER(CONCAT('%', :busca, '%'))
-                   OR LOWER(a.categoria) LIKE LOWER(CONCAT('%', :busca, '%'))
-                   OR LOWER(a.descricao) LIKE LOWER(CONCAT('%', :busca, '%'))
-                   OR LOWER(a.cidade) LIKE LOWER(CONCAT('%', :busca, '%'))
-                   OR LOWER(a.vendedor) LIKE LOWER(CONCAT('%', :busca, '%'))
-                   OR LOWER(COALESCE(a.tipoMetal, '')) LIKE LOWER(CONCAT('%', :busca, '%')))
+              AND (:categoria = '' OR LOWER(a.categoria) = :categoria)
+              AND (:estado = '' OR LOWER(a.estado) = :estado)
+              AND (:tipoMetal = '' OR LOWER(COALESCE(a.tipoMetal, '')) = :tipoMetal)
+              AND (:condicao = '' OR LOWER(COALESCE(a.condicao, '')) = :condicao)
+              AND (:busca = ''
+                   OR LOWER(a.titulo) LIKE :busca
+                   OR LOWER(a.categoria) LIKE :busca
+                   OR LOWER(a.descricao) LIKE :busca
+                   OR LOWER(a.cidade) LIKE :busca
+                   OR LOWER(a.vendedor) LIKE :busca
+                   OR LOWER(COALESCE(a.tipoMetal, '')) LIKE :busca)
             """)
     Page<Anuncio> buscar(
             @Param("busca") String busca,
