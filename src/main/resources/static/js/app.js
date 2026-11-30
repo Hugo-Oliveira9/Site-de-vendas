@@ -61,6 +61,21 @@ const PAGE_SIZE = 9;
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const ALLOWED_PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const LOCAL_CODES_KEY = "metalnexo_codigos_v1";
+const API_BASE_URL = (
+    window.METALNEXO_API_BASE
+    || document.querySelector('meta[name="metalnexo-api-url"]')?.content
+    || ""
+).trim().replace(/\/+$/, "");
+
+function apiUrl(path) {
+    return `${API_BASE_URL}${path}`;
+}
+
+function mediaUrl(url) {
+    if (!url) return "";
+    if (/^https?:\/\//i.test(url)) return url;
+    return `${API_BASE_URL}${url}`;
+}
 
 const categoryStyles = {
     Retalhos: "art-retalhos",
@@ -162,7 +177,7 @@ function renderCardMedia(anuncio, showBadges = true) {
     if (anuncio.imagemUrl) {
         return `
             <div class="card-art has-photo">
-                <img class="card-photo" src="${escapeHtml(anuncio.imagemUrl)}" alt="${escapeHtml(anuncio.titulo)}" loading="lazy">
+                <img class="card-photo" src="${escapeHtml(mediaUrl(anuncio.imagemUrl))}" alt="${escapeHtml(anuncio.titulo)}" loading="lazy">
                 ${badgeHtml}
                 ${soldBadgeHtml}
             </div>`;
@@ -376,7 +391,7 @@ async function loadListings() {
     params.set("tamanho", String(PAGE_SIZE));
 
     try {
-        const response = await fetch(`/api/anuncios/paginado?${params.toString()}`, { signal: controller.signal });
+        const response = await fetch(apiUrl(`/api/anuncios/paginado?${params.toString()}`), { signal: controller.signal });
         if (!response.ok) throw new Error("Não foi possível carregar os anúncios.");
         const pageData = await response.json();
         const anuncios = pageData.itens ?? [];
@@ -398,7 +413,7 @@ async function loadListings() {
         if (error.name === "AbortError") return;
         listingGrid.innerHTML = "";
         if (paginationBar) paginationBar.hidden = true;
-        loadError.textContent = `${error.message} Confira se o servidor está rodando e tente novamente.`;
+        loadError.textContent = `${error.message} Se o backend estiver em plano gratuito, aguarde alguns segundos para ele inicializar e tente novamente.`;
         loadError.hidden = false;
         resultsCount.textContent = "";
     } finally {
@@ -429,7 +444,7 @@ async function openAnuncioFromUrlIfPresent() {
     const idParam = new URLSearchParams(window.location.search).get("anuncio");
     if (!idParam) return;
     try {
-        const response = await fetch(`/api/anuncios/${encodeURIComponent(idParam)}`);
+        const response = await fetch(apiUrl(`/api/anuncios/${encodeURIComponent(idParam)}`));
         if (!response.ok) return;
         const anuncio = await response.json();
         openListingModal(anuncio);
@@ -552,7 +567,7 @@ if (manageToggleStatusBtn) {
         delete manageFeedback.dataset.state;
 
         try {
-            const response = await fetch(`/api/anuncios/${currentModalAnuncio.id}/status`, {
+            const response = await fetch(apiUrl(`/api/anuncios/${currentModalAnuncio.id}/status`), {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ codigo, status: novoStatus })
@@ -600,7 +615,7 @@ if (manageDeleteBtn) {
         delete manageFeedback.dataset.state;
 
         try {
-            const response = await fetch(`/api/anuncios/${currentModalAnuncio.id}`, {
+            const response = await fetch(apiUrl(`/api/anuncios/${currentModalAnuncio.id}`), {
                 method: "DELETE",
                 headers: { "X-Codigo-Gerenciamento": codigo }
             });
@@ -683,7 +698,7 @@ listingForm.addEventListener("submit", async (event) => {
     formMessage.dataset.state = "loading";
 
     try {
-        const response = await fetch("/api/anuncios", {
+        const response = await fetch(apiUrl("/api/anuncios"), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(anuncio)
@@ -704,7 +719,7 @@ listingForm.addEventListener("submit", async (event) => {
             const uploadData = new FormData();
             uploadData.append("arquivo", readyFile);
 
-            const uploadResponse = await fetch(`/api/anuncios/${created.id}/imagem`, {
+            const uploadResponse = await fetch(apiUrl(`/api/anuncios/${created.id}/imagem`), {
                 method: "POST",
                 body: uploadData
             });

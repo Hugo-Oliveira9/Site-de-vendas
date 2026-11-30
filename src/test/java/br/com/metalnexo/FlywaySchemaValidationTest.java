@@ -9,7 +9,9 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -20,7 +22,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "metalnexo.seed.enabled=false",
         "metalnexo.uploads.dir=target/test-uploads-flyway",
         "metalnexo.ratelimit.enabled=true",
-        "metalnexo.ratelimit.max-requests-per-minute=2"
+        "metalnexo.ratelimit.max-requests-per-minute=2",
+        "metalnexo.cors.allowed-origins=https://*.vercel.app"
 })
 @AutoConfigureMockMvc
 class FlywaySchemaValidationTest {
@@ -65,5 +68,15 @@ class FlywaySchemaValidationTest {
                         .content("{}"))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.message").isNotEmpty());
+    }
+
+    @Test
+    void permitePreflightCorsParaFrontendVercel() throws Exception {
+        mockMvc.perform(options("/api/anuncios/1")
+                        .header("Origin", "https://metalnexo.vercel.app")
+                        .header("Access-Control-Request-Method", "DELETE")
+                        .header("Access-Control-Request-Headers", "X-Codigo-Gerenciamento"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://metalnexo.vercel.app"));
     }
 }

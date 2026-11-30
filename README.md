@@ -51,10 +51,21 @@ docker compose up --build
 
 Acesse `http://localhost:8080`. Os dados do PostgreSQL e as fotos em `/app/uploads` ficam salvos em volumes Docker persistentes.
 
-### 2. Publicar na nuvem (Render / Railway / Fly.io)
+### 2. Publicar 100% na Vercel (Container Docker + Neon Postgres)
 
-1. Suba o repositório para o GitHub.
-2. No **Render**, crie um **Blueprint** apontando para o repositório (ele lerá o arquivo `render.yaml` automaticamente, criando o serviço Docker + banco PostgreSQL com `DB_HOST`, `DB_PORT`, `DB_NAME`, usuário e senha já conectados em JDBC).
-3. Em produção, `metalnexo.seed.enabled=false` evita inserir os anúncios de exemplo com telefone fictício.
-4. Para fotos permanentes em servidores sem disco persistente (plano gratuito do Render), monte um Persistent Disk em `/app/uploads` ou implemente uma classe `CloudImagemStorage` (Cloudflare R2 / S3 / Cloudinary) usando a interface `ImagemStorage`.
-"# Site-de-vendas" 
+A Vercel detecta automaticamente o `Dockerfile` e executa a aplicação Spring Boot (API + frontend) como um **Container Function**:
+
+1. Importe o repositório na **Vercel** (o projeto já é detectado como `container`).
+2. Na aba **Storage** do projeto na Vercel, clique em **Create Database → Neon (Serverless Postgres)** e conecte ao projeto.
+   - O `application-prod.properties` já lê automaticamente `PGHOST_UNPOOLED` / `PGHOST`, `PGDATABASE`, `PGUSER` e `PGPASSWORD` com SSL negociado (`sslmode=prefer`) e aplica as migrações **Flyway** na primeira inicialização.
+3. Confirme as variáveis de ambiente do projeto:
+   - `PORT=8080`
+   - `METALNEXO_UPLOADS_DIR=/tmp/uploads`
+   - `METALNEXO_SEED_ENABLED=false` (mude para `true` apenas se quiser popular os 6 anúncios de demonstração na primeira subida).
+4. Faça **Redeploy** após conectar o banco Neon.
+5. Para fotos permanentes (já que containers serverless têm disco efêmero ao escalar para zero), integre **Vercel Blob** ou **Cloudflare R2 / S3** implementando a interface `ImagemStorage`.
+
+### 3. Alternativa: Render / Railway / Fly.io
+
+1. No **Render**, crie um **Blueprint** apontando para o repositório (ele lerá o arquivo `render.yaml` automaticamente, criando o serviço Docker + banco PostgreSQL com `DB_HOST`, `DB_PORT`, `DB_NAME`, usuário e senha já conectados em JDBC).
+2. Para fotos permanentes no plano gratuito do Render, monte um Persistent Disk em `/app/uploads` ou implemente `ImagemStorage` em nuvem.
