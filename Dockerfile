@@ -7,7 +7,7 @@ COPY mvnw pom.xml ./
 RUN chmod +x mvnw && ./mvnw dependency:go-offline -B
 
 COPY src ./src
-RUN ./mvnw package -DskipTests -B
+RUN ./mvnw package -B
 
 # Etapa 2: Imagem final enxuta de produção
 FROM eclipse-temurin:25-jre

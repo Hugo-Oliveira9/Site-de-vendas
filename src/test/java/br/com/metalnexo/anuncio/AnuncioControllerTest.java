@@ -17,6 +17,7 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -46,12 +47,14 @@ class AnuncioControllerTest {
     private ObjectMapper objectMapper;
 
     @Test
-    void listaAnunciosDeExemplo() throws Exception {
+    void listaAnunciosDeExemploComPrecosOcultosParaVisitante() throws Exception {
         mockMvc.perform(get("/api/anuncios"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(6))))
-                .andExpect(jsonPath("$[0].titulo").isNotEmpty());
+                .andExpect(jsonPath("$[0].titulo").isNotEmpty())
+                .andExpect(jsonPath("$[0].precoOculto").value(true))
+                .andExpect(jsonPath("$[0].preco").value(nullValue()));
     }
 
     @Test
@@ -89,16 +92,36 @@ class AnuncioControllerTest {
     }
 
     @Test
-    void filtraPorTipoMetalCondicaoEOrdenacao() throws Exception {
+    void filtraPorTipoMetalCondicaoEOrdenacaoQuandoAutenticado() throws Exception {
+        String cadastro = """
+                {
+                  "nome": "Empresa Teste Ordenacao Ltda",
+                  "email": "ordenacao@metalnexo.test",
+                  "senha": "segredo123",
+                  "tipoConta": "EMPRESA",
+                  "perfilDocumento": "CNPJ_ME",
+                  "documento": "11.222.333/0001-81"
+                }
+                """;
+        MvcResult authResult = mockMvc.perform(post("/api/auth/cadastro")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cadastro))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String token = objectMapper.readTree(authResult.getResponse().getContentAsString()).get("token").asText();
+
         mockMvc.perform(get("/api/anuncios")
+                        .header("Authorization", "Bearer " + token)
                         .param("tipoMetal", "Alumínio")
                         .param("condicao", "Rebarba / Sucata"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(1))))
                 .andExpect(jsonPath("$[*].tipoMetal", everyItem(is("Alumínio"))))
-                .andExpect(jsonPath("$[*].condicao", everyItem(is("Rebarba / Sucata"))));
+                .andExpect(jsonPath("$[*].condicao", everyItem(is("Rebarba / Sucata"))))
+                .andExpect(jsonPath("$[0].precoOculto").value(false));
 
         MvcResult ordenadoResult = mockMvc.perform(get("/api/anuncios")
+                        .header("Authorization", "Bearer " + token)
                         .param("ordenar", "menor_preco"))
                 .andExpect(status().isOk())
                 .andReturn();

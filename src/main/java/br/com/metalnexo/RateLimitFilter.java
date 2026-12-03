@@ -41,7 +41,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return true;
         }
         String uri = request.getRequestURI();
-        return !uri.startsWith("/api/anuncios") || !METODOS_LIMITADOS.contains(request.getMethod());
+        String method = request.getMethod();
+        boolean ehAnuncioEscrita = uri.startsWith("/api/anuncios") && METODOS_LIMITADOS.contains(method);
+        boolean ehAuthEscrita = "POST".equals(method)
+                && ("/api/auth/login".equals(uri) || "/api/auth/cadastro".equals(uri));
+        return !(ehAnuncioEscrita || ehAuthEscrita);
     }
 
     @Override

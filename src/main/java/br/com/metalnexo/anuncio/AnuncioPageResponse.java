@@ -1,11 +1,12 @@
 package br.com.metalnexo.anuncio;
 
+import br.com.metalnexo.usuario.Usuario;
 import org.springframework.data.domain.Page;
 
 import java.util.List;
 
 public record AnuncioPageResponse(
-        List<Anuncio> itens,
+        List<AnuncioResponse> itens,
         int pagina,
         int tamanho,
         long totalItens,
@@ -13,9 +14,12 @@ public record AnuncioPageResponse(
         boolean temProxima,
         boolean temAnterior) {
 
-    public static AnuncioPageResponse from(Page<Anuncio> page) {
+    public static AnuncioPageResponse from(Page<Anuncio> page, Usuario usuarioLogado) {
+        List<AnuncioResponse> itens = page.getContent().stream()
+                .map(anuncio -> AnuncioResponse.from(anuncio, usuarioLogado))
+                .toList();
         return new AnuncioPageResponse(
-                page.getContent(),
+                itens,
                 page.getNumber(),
                 page.getSize(),
                 page.getTotalElements(),

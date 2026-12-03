@@ -109,6 +109,13 @@ public class Anuncio {
     @Column(nullable = false)
     private LocalDateTime criadoEm;
 
+    @Column(name = "usuario_id")
+    private Long usuarioId;
+
+    @Size(max = 30)
+    @Column(name = "vendedor_tipo_conta", length = 30)
+    private String vendedorTipoConta;
+
     protected Anuncio() {
     }
 
@@ -250,5 +257,21 @@ public class Anuncio {
 
     public LocalDateTime getCriadoEm() {
         return criadoEm;
+    }
+
+    public Long getUsuarioId() {
+        return usuarioId;
+    }
+
+    public void setUsuarioId(Long usuarioId) {
+        this.usuarioId = usuarioId;
+    }
+
+    public String getVendedorTipoConta() {
+        return vendedorTipoConta;
+    }
+
+    public void setVendedorTipoConta(String vendedorTipoConta) {
+        this.vendedorTipoConta = vendedorTipoConta;
     }
 }

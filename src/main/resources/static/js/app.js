@@ -52,10 +52,45 @@ const modalCopyLink = document.querySelector("#modal-copy-link");
 const modalWhatsapp = document.querySelector("#modal-whatsapp");
 
 const modalManage = document.querySelector("#modal-manage");
+const manageCodeLabel = document.querySelector("#manage-code-label");
+const manageOwnerNote = document.querySelector("#manage-owner-note");
 const manageCodeInput = document.querySelector("#manage-code-input");
 const manageToggleStatusBtn = document.querySelector("#manage-toggle-status-btn");
 const manageDeleteBtn = document.querySelector("#manage-delete-btn");
 const manageFeedback = document.querySelector("#manage-feedback");
+const modalPricing = document.querySelector("#modal-pricing");
+const modalPricingLocked = document.querySelector("#modal-pricing-locked");
+const modalUnlockPriceBtn = document.querySelector("#modal-unlock-price-btn");
+
+const authGuestActions = document.querySelector("#auth-guest-actions");
+const authUserActions = document.querySelector("#auth-user-actions");
+const userPillBadge = document.querySelector("#user-pill-badge");
+const userPillName = document.querySelector("#user-pill-name");
+const openLoginBtn = document.querySelector("#open-login-btn");
+const openRegisterBtn = document.querySelector("#open-register-btn");
+const logoutBtn = document.querySelector("#logout-btn");
+const priceGateBanner = document.querySelector("#price-gate-banner");
+const bannerRegisterBtn = document.querySelector("#banner-register-btn");
+const bannerLoginBtn = document.querySelector("#banner-login-btn");
+
+const authModal = document.querySelector("#auth-modal");
+const authModalClose = document.querySelector("#auth-modal-close");
+const authTabLogin = document.querySelector("#auth-tab-login");
+const authTabRegister = document.querySelector("#auth-tab-register");
+const loginForm = document.querySelector("#login-form");
+const loginFeedback = document.querySelector("#login-feedback");
+const loginSubmitBtn = document.querySelector("#login-submit-btn");
+const switchToRegisterBtn = document.querySelector("#switch-to-register-btn");
+const registerForm = document.querySelector("#register-form");
+const registerFeedback = document.querySelector("#register-feedback");
+const registerSubmitBtn = document.querySelector("#register-submit-btn");
+const switchToLoginBtn = document.querySelector("#switch-to-login-btn");
+const accountTypeCards = [...document.querySelectorAll(".account-type-card")];
+const registerPerfilSelect = document.querySelector("#register-perfil");
+const registerDocumentLabel = document.querySelector("#register-document-label span");
+const registerDocumentoInput = document.querySelector("#register-documento");
+const registerNameLabel = document.querySelector("#register-name-label span");
+const registerNomeInput = document.querySelector("#register-nome");
 
 const PAGE_SIZE = 9;
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
@@ -100,7 +135,20 @@ let activeRequestController = null;
 let selectedPhotoFile = null;
 let previewObjectUrl = null;
 let currentModalAnuncio = null;
+let currentUser = null;
+let pendingUnlockAnuncioId = null;
 const anunciosById = new Map();
+
+const ACCOUNT_PROFILE_OPTIONS = {
+    EMPRESA: [
+        { value: "CNPJ_ME", label: "Microempresa (ME) — CNPJ" },
+        { value: "CNPJ_EMPRESA", label: "Empresa (CNPJ / EPP / Ltda)" }
+    ],
+    INDIVIDUAL: [
+        { value: "MEI", label: "MEI — Microempreendedor Individual" },
+        { value: "CPF", label: "Pessoa Física (CPF)" }
+    ]
+};
 
 const priceFormatter = new Intl.NumberFormat("pt-BR", {
     style: "currency",
@@ -192,18 +240,28 @@ function renderCardMedia(anuncio, showBadges = true) {
 }
 
 function renderCardTags(anuncio) {
-    const tags = [anuncio.tipoMetal, anuncio.condicao].filter(Boolean);
-    if (!tags.length) return "";
-    return `<div class="card-tags">${tags.map((tag) => `<span class="card-tag">${escapeHtml(tag)}</span>`).join("")}</div>`;
+    const pills = [];
+    if (anuncio.vendedorTipoConta) {
+        pills.push(`<span class="card-tag card-tag-account">${escapeHtml(anuncio.vendedorTipoConta)}</span>`);
+    }
+    [anuncio.tipoMetal, anuncio.condicao].filter(Boolean).forEach((tag) => {
+        pills.push(`<span class="card-tag">${escapeHtml(tag)}</span>`);
+    });
+    if (!pills.length) return "";
+    return `<div class="card-tags">${pills.join("")}</div>`;
 }
 
 function createCard(anuncio) {
     const isSold = anuncio.status === "VENDIDO";
+    const priceHidden = Boolean(anuncio.precoOculto || anuncio.preco === null || anuncio.preco === undefined);
     const whatsappUrl = buildWhatsappUrl(anuncio);
     const location = `${anuncio.cidade} - ${anuncio.estado}`;
     const actionHtml = isSold
         ? '<span class="whatsapp-link">Lote vendido</span>'
         : `<a class="whatsapp-link" href="${whatsappUrl}" target="_blank" rel="noopener noreferrer" aria-label="Conversar com ${escapeHtml(anuncio.vendedor)} pelo WhatsApp">↗ WhatsApp</a>`;
+    const priceHtml = priceHidden
+        ? `<button class="card-price-locked" type="button" data-unlock-price="true" aria-label="Entrar ou criar conta para ver o valor de ${escapeHtml(anuncio.titulo)}">🔒 Ver valor<small>Entre ou crie conta</small></button>`
+        : `<div class="card-price">${priceFormatter.format(anuncio.preco)}<small>por ${escapeHtml(anuncio.unidade)}</small></div>`;
 
     return `
         <article class="listing-card${isSold ? " is-sold" : ""}" data-anuncio-id="${anuncio.id}" tabindex="0" role="button" aria-label="Ver detalhes de ${escapeHtml(anuncio.titulo)}">
@@ -211,7 +269,7 @@ function createCard(anuncio) {
             <div class="card-body">
                 <div class="card-title-row">
                     <h3 class="card-title">${escapeHtml(anuncio.titulo)}</h3>
-                    <div class="card-price">${priceFormatter.format(anuncio.preco)}<small>por ${escapeHtml(anuncio.unidade)}</small></div>
+                    ${priceHtml}
                 </div>
                 <p class="card-description">${escapeHtml(anuncio.descricao)}</p>
                 ${renderCardTags(anuncio)}
@@ -253,11 +311,18 @@ function openListingModal(anuncio) {
         ? `Publicado em ${dateFormatter.format(new Date(anuncio.criadoEm))}`
         : "";
     modalTitle.textContent = anuncio.titulo;
-    modalPrice.textContent = priceFormatter.format(anuncio.preco);
-    modalUnit.textContent = `por ${anuncio.unidade}`;
+    const priceHidden = Boolean(anuncio.precoOculto || anuncio.preco === null || anuncio.preco === undefined);
+    if (modalPricing && modalPricingLocked) {
+        modalPricing.hidden = priceHidden;
+        modalPricingLocked.hidden = !priceHidden;
+    }
+    if (!priceHidden) {
+        modalPrice.textContent = priceFormatter.format(anuncio.preco);
+        modalUnit.textContent = `por ${anuncio.unidade}`;
 
-    const totalLote = Number(anuncio.preco) * Number(anuncio.quantidade);
-    modalTotal.textContent = Number.isFinite(totalLote) ? priceFormatter.format(totalLote) : "Sob consulta";
+        const totalLote = Number(anuncio.preco) * Number(anuncio.quantidade);
+        modalTotal.textContent = Number.isFinite(totalLote) ? priceFormatter.format(totalLote) : "Sob consulta";
+    }
 
     modalDescription.textContent = anuncio.descricao;
     if (modalMetal) modalMetal.textContent = anuncio.tipoMetal || "Não informado";
@@ -265,7 +330,9 @@ function openListingModal(anuncio) {
     if (modalDelivery) modalDelivery.textContent = anuncio.modalidadeEntrega || "A combinar";
     modalLocation.textContent = `${anuncio.cidade} - ${anuncio.estado}`;
     modalQuantity.textContent = `${anuncio.quantidade} ${anuncio.unidade}`;
-    modalSeller.textContent = anuncio.vendedor;
+    modalSeller.textContent = anuncio.vendedorTipoConta
+        ? `${anuncio.vendedor} (${anuncio.vendedorTipoConta})`
+        : anuncio.vendedor;
     modalCopyLink.textContent = "Copiar link";
 
     renderModalStatus(anuncio);
@@ -274,6 +341,11 @@ function openListingModal(anuncio) {
     if (manageFeedback) {
         manageFeedback.textContent = "";
         delete manageFeedback.dataset.state;
+    }
+    if (manageOwnerNote && manageCodeLabel) {
+        const ehDono = Boolean(anuncio.pertenceAoUsuario);
+        manageOwnerNote.hidden = !ehDono;
+        manageCodeLabel.hidden = ehDono;
     }
     if (manageCodeInput) {
         const savedCode = getSavedCodes()[String(anuncio.id)] || "";
@@ -494,6 +566,12 @@ categoryButtons.forEach((button) => {
 
 listingGrid.addEventListener("click", (event) => {
     if (event.target.closest("a.whatsapp-link")) return;
+    const unlockBtn = event.target.closest("[data-unlock-price]");
+    if (unlockBtn) {
+        const card = unlockBtn.closest(".listing-card");
+        openAuthModal("register", card ? card.dataset.anuncioId : null);
+        return;
+    }
     const card = event.target.closest(".listing-card");
     if (!card) return;
     const anuncio = anunciosById.get(card.dataset.anuncioId);
@@ -552,8 +630,9 @@ if (copyManagementCodeBtn) {
 if (manageToggleStatusBtn) {
     manageToggleStatusBtn.addEventListener("click", async () => {
         if (!currentModalAnuncio) return;
-        const codigo = manageCodeInput?.value?.trim();
-        if (!codigo) {
+        const ehDono = Boolean(currentModalAnuncio.pertenceAoUsuario);
+        const codigo = manageCodeInput?.value?.trim() || "";
+        if (!ehDono && !codigo) {
             manageFeedback.textContent = "Digite o código de gerenciamento do anúncio.";
             manageFeedback.dataset.state = "error";
             manageCodeInput?.focus();
@@ -578,7 +657,7 @@ if (manageToggleStatusBtn) {
             }
             const atualizado = await response.json();
             currentModalAnuncio = atualizado;
-            saveManagementCodeLocally(atualizado.id, codigo);
+            if (codigo) saveManagementCodeLocally(atualizado.id, codigo);
             renderModalStatus(atualizado);
             manageFeedback.textContent = novoStatus === "VENDIDO"
                 ? "Anúncio marcado como vendido!"
@@ -598,8 +677,9 @@ if (manageToggleStatusBtn) {
 if (manageDeleteBtn) {
     manageDeleteBtn.addEventListener("click", async () => {
         if (!currentModalAnuncio) return;
-        const codigo = manageCodeInput?.value?.trim();
-        if (!codigo) {
+        const ehDono = Boolean(currentModalAnuncio.pertenceAoUsuario);
+        const codigo = manageCodeInput?.value?.trim() || "";
+        if (!ehDono && !codigo) {
             manageFeedback.textContent = "Digite o código de gerenciamento para excluir.";
             manageFeedback.dataset.state = "error";
             manageCodeInput?.focus();
@@ -615,9 +695,10 @@ if (manageDeleteBtn) {
         delete manageFeedback.dataset.state;
 
         try {
+            const headers = codigo ? { "X-Codigo-Gerenciamento": codigo } : {};
             const response = await fetch(apiUrl(`/api/anuncios/${currentModalAnuncio.id}`), {
                 method: "DELETE",
-                headers: { "X-Codigo-Gerenciamento": codigo }
+                headers
             });
             if (!response.ok) {
                 const details = await response.json().catch(() => null);
@@ -760,4 +841,323 @@ listingForm.addEventListener("submit", async (event) => {
     }
 });
 
-loadListings().then(openAnuncioFromUrlIfPresent);
+function formatCpf(digits) {
+    return digits
+        .replace(/^(\d{3})(\d)/, "$1.$2")
+        .replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3")
+        .replace(/\.(\d{3})(\d)/, ".$1-$2");
+}
+
+function formatCnpj(digits) {
+    return digits
+        .replace(/^(\d{2})(\d)/, "$1.$2")
+        .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+        .replace(/\.(\d{3})(\d)/, ".$1/$2")
+        .replace(/(\d{4})(\d)/, "$1-$2");
+}
+
+function formatDocumentValue(raw, perfil) {
+    const digits = String(raw || "").replace(/\D/g, "").slice(0, perfil === "CPF" ? 11 : 14);
+    if (perfil === "CPF") return formatCpf(digits);
+    if (perfil === "MEI" && digits.length <= 11) return formatCpf(digits);
+    return formatCnpj(digits);
+}
+
+function syncRegisterAccountType(tipoConta) {
+    accountTypeCards.forEach((card) => {
+        const isSelected = card.dataset.accountType === tipoConta;
+        card.classList.toggle("selected", isSelected);
+        const radio = card.querySelector('input[type="radio"]');
+        if (radio) radio.checked = isSelected;
+    });
+
+    if (registerPerfilSelect) {
+        const options = ACCOUNT_PROFILE_OPTIONS[tipoConta] || ACCOUNT_PROFILE_OPTIONS.EMPRESA;
+        registerPerfilSelect.innerHTML = options
+            .map((opt) => `<option value="${opt.value}">${opt.label}</option>`)
+            .join("");
+    }
+    syncRegisterDocumentLabels();
+}
+
+function syncRegisterDocumentLabels() {
+    const perfil = registerPerfilSelect?.value || "CNPJ_ME";
+    if (perfil === "CPF") {
+        if (registerDocumentLabel) registerDocumentLabel.textContent = "CPF";
+        if (registerDocumentoInput) {
+            registerDocumentoInput.placeholder = "000.000.000-00";
+            registerDocumentoInput.maxLength = 14;
+            registerDocumentoInput.value = formatDocumentValue(registerDocumentoInput.value, "CPF");
+        }
+        if (registerNameLabel) registerNameLabel.textContent = "Nome completo";
+        if (registerNomeInput) registerNomeInput.placeholder = "Ex.: João Pedro Silva";
+    } else if (perfil === "MEI") {
+        if (registerDocumentLabel) registerDocumentLabel.textContent = "CNPJ do MEI ou CPF";
+        if (registerDocumentoInput) {
+            registerDocumentoInput.placeholder = "00.000.000/0001-00 ou CPF";
+            registerDocumentoInput.maxLength = 18;
+            registerDocumentoInput.value = formatDocumentValue(registerDocumentoInput.value, "MEI");
+        }
+        if (registerNameLabel) registerNameLabel.textContent = "Nome completo ou nome fantasia MEI";
+        if (registerNomeInput) registerNomeInput.placeholder = "Ex.: João Silva Serralheria MEI";
+    } else {
+        if (registerDocumentLabel) registerDocumentLabel.textContent = "CNPJ";
+        if (registerDocumentoInput) {
+            registerDocumentoInput.placeholder = "00.000.000/0000-00";
+            registerDocumentoInput.maxLength = 18;
+            registerDocumentoInput.value = formatDocumentValue(registerDocumentoInput.value, perfil);
+        }
+        if (registerNameLabel) registerNameLabel.textContent = "Razão social ou nome da empresa";
+        if (registerNomeInput) registerNomeInput.placeholder = "Ex.: Metalúrgica Horizonte Ltda";
+    }
+}
+
+function switchAuthTab(tab) {
+    const isRegister = tab === "register";
+    if (authTabLogin) authTabLogin.setAttribute("aria-selected", String(!isRegister));
+    if (authTabRegister) authTabRegister.setAttribute("aria-selected", String(isRegister));
+    if (loginForm) loginForm.hidden = isRegister;
+    if (registerForm) registerForm.hidden = !isRegister;
+    if (loginFeedback) {
+        loginFeedback.textContent = "";
+        delete loginFeedback.dataset.state;
+    }
+    if (registerFeedback) {
+        registerFeedback.textContent = "";
+        delete registerFeedback.dataset.state;
+    }
+}
+
+function openAuthModal(tab = "login", anuncioIdToRefresh = null) {
+    if (!authModal) return;
+    pendingUnlockAnuncioId = anuncioIdToRefresh;
+    switchAuthTab(tab);
+    if (!authModal.open) {
+        authModal.showModal();
+    }
+    if (tab === "register") {
+        registerDocumentoInput?.focus();
+    } else {
+        document.querySelector("#login-email")?.focus();
+    }
+}
+
+function closeAuthModal() {
+    if (authModal?.open) {
+        authModal.close();
+    }
+}
+
+function prefillListingFormFromUser(user) {
+    if (!user || !listingForm) return;
+    const vendedorInput = listingForm.querySelector('input[name="vendedor"]');
+    const whatsappInput = listingForm.querySelector('input[name="whatsapp"]');
+    const cidadeInput = listingForm.querySelector('input[name="cidade"]');
+    const estadoSelect = listingForm.querySelector('select[name="estado"]');
+
+    if (vendedorInput && !vendedorInput.value.trim()) vendedorInput.value = user.nome || "";
+    if (whatsappInput && !whatsappInput.value.trim() && user.whatsapp) whatsappInput.value = user.whatsapp;
+    if (cidadeInput && !cidadeInput.value.trim() && user.cidade) cidadeInput.value = user.cidade;
+    if (estadoSelect && !estadoSelect.value && user.estado) estadoSelect.value = user.estado;
+}
+
+function updateAuthUi() {
+    const autenticado = Boolean(currentUser);
+    if (authGuestActions) authGuestActions.hidden = autenticado;
+    if (authUserActions) authUserActions.hidden = !autenticado;
+    if (priceGateBanner) priceGateBanner.hidden = autenticado;
+
+    if (autenticado) {
+        if (userPillBadge) userPillBadge.textContent = currentUser.perfilRotulo || currentUser.tipoConta;
+        if (userPillName) userPillName.textContent = currentUser.nome;
+        prefillListingFormFromUser(currentUser);
+    }
+
+    if (sortFilter) {
+        const menorPrecoOpt = sortFilter.querySelector('option[value="menor_preco"]');
+        const maiorPrecoOpt = sortFilter.querySelector('option[value="maior_preco"]');
+        if (menorPrecoOpt) {
+            menorPrecoOpt.disabled = !autenticado;
+            menorPrecoOpt.textContent = autenticado ? "Menor preço" : "Menor preço (requer login)";
+        }
+        if (maiorPrecoOpt) {
+            maiorPrecoOpt.disabled = !autenticado;
+            maiorPrecoOpt.textContent = autenticado ? "Maior preço" : "Maior preço (requer login)";
+        }
+        if (!autenticado && (sortFilter.value === "menor_preco" || sortFilter.value === "maior_preco")) {
+            sortFilter.value = "recentes";
+        }
+    }
+}
+
+async function refreshOpenModalIfNeeded(targetId = null) {
+    const idToLoad = targetId || currentModalAnuncio?.id;
+    if (!idToLoad) return;
+    try {
+        const response = await fetch(apiUrl(`/api/anuncios/${encodeURIComponent(idToLoad)}`));
+        if (!response.ok) return;
+        const atualizado = await response.json();
+        anunciosById.set(String(atualizado.id), atualizado);
+        if (currentModalAnuncio && String(currentModalAnuncio.id) === String(atualizado.id)) {
+            openListingModal(atualizado);
+        } else if (targetId) {
+            openListingModal(atualizado);
+        }
+    } catch {
+        // Ignora silenciosamente
+    }
+}
+
+async function handleAuthSuccess(authData) {
+    currentUser = authData.usuario || null;
+    updateAuthUi();
+    closeAuthModal();
+    const targetId = pendingUnlockAnuncioId;
+    pendingUnlockAnuncioId = null;
+    await loadListings();
+    await refreshOpenModalIfNeeded(targetId);
+}
+
+async function fetchCurrentUser() {
+    try {
+        const response = await fetch(apiUrl("/api/auth/me"));
+        if (!response.ok) {
+            currentUser = null;
+        } else {
+            const data = await response.json();
+            currentUser = data?.autenticado ? data.usuario : null;
+        }
+    } catch {
+        currentUser = null;
+    }
+    updateAuthUi();
+}
+
+if (openLoginBtn) openLoginBtn.addEventListener("click", () => openAuthModal("login"));
+if (openRegisterBtn) openRegisterBtn.addEventListener("click", () => openAuthModal("register"));
+if (bannerLoginBtn) bannerLoginBtn.addEventListener("click", () => openAuthModal("login"));
+if (bannerRegisterBtn) bannerRegisterBtn.addEventListener("click", () => openAuthModal("register"));
+if (modalUnlockPriceBtn) {
+    modalUnlockPriceBtn.addEventListener("click", () => {
+        openAuthModal("register", currentModalAnuncio?.id || null);
+    });
+}
+if (authModalClose) authModalClose.addEventListener("click", closeAuthModal);
+if (authModal) {
+    authModal.addEventListener("click", (event) => {
+        if (event.target === authModal) closeAuthModal();
+    });
+}
+if (authTabLogin) authTabLogin.addEventListener("click", () => switchAuthTab("login"));
+if (authTabRegister) authTabRegister.addEventListener("click", () => switchAuthTab("register"));
+if (switchToRegisterBtn) switchToRegisterBtn.addEventListener("click", () => switchAuthTab("register"));
+if (switchToLoginBtn) switchToLoginBtn.addEventListener("click", () => switchAuthTab("login"));
+
+accountTypeCards.forEach((card) => {
+    card.addEventListener("click", () => {
+        syncRegisterAccountType(card.dataset.accountType);
+    });
+});
+if (registerPerfilSelect) {
+    registerPerfilSelect.addEventListener("change", syncRegisterDocumentLabels);
+}
+if (registerDocumentoInput) {
+    registerDocumentoInput.addEventListener("input", () => {
+        const perfil = registerPerfilSelect?.value || "CNPJ_ME";
+        registerDocumentoInput.value = formatDocumentValue(registerDocumentoInput.value, perfil);
+    });
+}
+
+if (loginForm) {
+    loginForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const formData = new FormData(loginForm);
+        const payload = {
+            email: String(formData.get("email") || "").trim(),
+            senha: String(formData.get("senha") || "")
+        };
+        if (loginSubmitBtn) loginSubmitBtn.disabled = true;
+        loginFeedback.textContent = "Verificando credenciais...";
+        delete loginFeedback.dataset.state;
+
+        try {
+            const response = await fetch(apiUrl("/api/auth/login"), {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            const data = await response.json().catch(() => null);
+            if (!response.ok) {
+                const firstFieldError = data?.errors ? Object.values(data.errors)[0] : null;
+                throw new Error(firstFieldError || data?.message || "Não foi possível entrar.");
+            }
+            loginForm.reset();
+            await handleAuthSuccess(data);
+        } catch (error) {
+            loginFeedback.textContent = error.message;
+            loginFeedback.dataset.state = "error";
+        } finally {
+            if (loginSubmitBtn) loginSubmitBtn.disabled = false;
+        }
+    });
+}
+
+if (registerForm) {
+    registerForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const formData = new FormData(registerForm);
+        const payload = {
+            tipoConta: String(formData.get("tipoConta") || "EMPRESA"),
+            perfilDocumento: String(formData.get("perfilDocumento") || "CNPJ_ME"),
+            documento: String(formData.get("documento") || "").trim(),
+            nome: String(formData.get("nome") || "").trim(),
+            email: String(formData.get("email") || "").trim(),
+            whatsapp: String(formData.get("whatsapp") || "").trim(),
+            cidade: String(formData.get("cidade") || "").trim(),
+            estado: String(formData.get("estado") || "").trim().toUpperCase(),
+            senha: String(formData.get("senha") || "")
+        };
+        if (registerSubmitBtn) registerSubmitBtn.disabled = true;
+        registerFeedback.textContent = "Criando sua conta...";
+        delete registerFeedback.dataset.state;
+
+        try {
+            const response = await fetch(apiUrl("/api/auth/cadastro"), {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            const data = await response.json().catch(() => null);
+            if (!response.ok) {
+                const firstFieldError = data?.errors ? Object.values(data.errors)[0] : null;
+                throw new Error(firstFieldError || data?.message || "Não foi possível criar a conta.");
+            }
+            registerForm.reset();
+            syncRegisterAccountType("EMPRESA");
+            await handleAuthSuccess(data);
+        } catch (error) {
+            registerFeedback.textContent = error.message;
+            registerFeedback.dataset.state = "error";
+        } finally {
+            if (registerSubmitBtn) registerSubmitBtn.disabled = false;
+        }
+    });
+}
+
+if (logoutBtn) {
+    logoutBtn.addEventListener("click", async () => {
+        logoutBtn.disabled = true;
+        try {
+            await fetch(apiUrl("/api/auth/logout"), { method: "POST" });
+        } finally {
+            currentUser = null;
+            updateAuthUi();
+            logoutBtn.disabled = false;
+            await loadListings();
+            await refreshOpenModalIfNeeded();
+        }
+    });
+}
+
+syncRegisterAccountType("EMPRESA");
+fetchCurrentUser().then(() => loadListings().then(openAnuncioFromUrlIfPresent));

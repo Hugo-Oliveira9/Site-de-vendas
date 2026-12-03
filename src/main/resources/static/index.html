@@ -10,8 +10,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/styles.css?v=6">
-    <script src="/js/app.js?v=6" defer></script>
+    <link rel="stylesheet" href="/css/styles.css?v=7">
+    <script src="/js/app.js?v=7" defer></script>
 </head>
 <body>
     <header class="site-header">
@@ -24,7 +24,20 @@
                 <a class="nav-link active" href="#anuncios">Explorar anúncios</a>
                 <a class="nav-link" href="#como-funciona">Como funciona</a>
             </nav>
-            <a class="button button-dark header-cta" href="#anunciar"><span aria-hidden="true">＋</span> Anunciar material</a>
+            <div class="header-actions">
+                <div class="header-auth-group" id="auth-guest-actions">
+                    <button class="button button-outline header-auth-btn" id="open-login-btn" type="button">Entrar</button>
+                    <button class="button button-accent header-auth-btn" id="open-register-btn" type="button">Criar conta</button>
+                </div>
+                <div class="header-user-group" id="auth-user-actions" hidden>
+                    <div class="user-pill" title="Conta conectada">
+                        <span class="user-pill-badge" id="user-pill-badge"></span>
+                        <strong class="user-pill-name" id="user-pill-name"></strong>
+                    </div>
+                    <button class="button button-outline header-auth-btn" id="logout-btn" type="button">Sair</button>
+                </div>
+                <a class="button button-dark header-cta" href="#anunciar"><span aria-hidden="true">＋</span> Anunciar</a>
+            </div>
         </div>
     </header>
 
@@ -151,6 +164,20 @@
                         <span>Mostrar vendidos</span>
                     </label>
                     <button class="clear-filters-btn" id="clear-filters-btn" type="button" hidden>Limpar filtros</button>
+                </div>
+
+                <div class="price-gate-banner" id="price-gate-banner">
+                    <div class="price-gate-copy">
+                        <span class="price-gate-icon" aria-hidden="true">🔒</span>
+                        <div>
+                            <strong>Valores visíveis apenas para contas conectadas</strong>
+                            <p>Crie uma conta <b>Empresa (CNPJ / ME)</b> ou <b>Individual / MEI (CPF)</b> ou faça login para liberar os preços e valores totais dos lotes.</p>
+                        </div>
+                    </div>
+                    <div class="price-gate-actions">
+                        <button class="button button-accent" id="banner-register-btn" type="button">Criar conta grátis</button>
+                        <button class="button button-outline" id="banner-login-btn" type="button">Já tenho conta</button>
+                    </div>
                 </div>
 
                 <div class="listing-grid" id="listing-grid" aria-live="polite">
@@ -320,7 +347,7 @@
                     <span class="modal-date" id="modal-date"></span>
                 </div>
                 <h2 class="modal-title" id="modal-title"></h2>
-                <div class="modal-pricing">
+                <div class="modal-pricing" id="modal-pricing">
                     <div class="modal-unit-price">
                         <strong id="modal-price"></strong>
                         <span id="modal-unit"></span>
@@ -329,6 +356,13 @@
                         <small>Valor estimado do lote</small>
                         <strong id="modal-total"></strong>
                     </div>
+                </div>
+                <div class="modal-pricing-locked" id="modal-pricing-locked" hidden>
+                    <div>
+                        <strong>🔒 Valor exclusivo para usuários cadastrados</strong>
+                        <p>Entre na sua conta ou cadastre sua empresa (CNPJ / ME), MEI ou CPF para ver o preço por unidade e o valor total do lote.</p>
+                    </div>
+                    <button class="button button-accent" id="modal-unlock-price-btn" type="button">Entrar ou criar conta <span aria-hidden="true">↗</span></button>
                 </div>
                 <p class="modal-description" id="modal-description"></p>
                 <dl class="modal-specs">
@@ -346,10 +380,11 @@
                 <details class="modal-manage" id="modal-manage">
                     <summary>Sou o anunciante — Gerenciar anúncio</summary>
                     <div class="modal-manage-body">
-                        <label class="manage-code-label">
+                        <label class="manage-code-label" id="manage-code-label">
                             Código de gerenciamento
                             <input id="manage-code-input" type="text" maxlength="20" placeholder="Ex.: MN-XXXX-XXXX" autocomplete="off">
                         </label>
+                        <p class="manage-owner-note" id="manage-owner-note" hidden>Você publicou este anúncio com sua conta e pode gerenciar sem digitar o código.</p>
                         <div class="manage-buttons">
                             <button class="button button-dark manage-btn" id="manage-toggle-status-btn" type="button">Marcar como vendido</button>
                             <button class="button button-danger-outline manage-btn" id="manage-delete-btn" type="button">Excluir anúncio</button>
@@ -358,6 +393,113 @@
                     </div>
                 </details>
             </div>
+        </div>
+    </dialog>
+
+    <dialog class="auth-modal" id="auth-modal" aria-labelledby="auth-modal-title">
+        <div class="auth-card">
+            <button class="modal-close" id="auth-modal-close" type="button" aria-label="Fechar janela de conta">×</button>
+            <div class="auth-header">
+                <span class="eyebrow">ACESSO METALNEXO</span>
+                <h2 id="auth-modal-title">Entre ou crie sua conta<span class="heading-dot">.</span></h2>
+                <p>Ao entrar ou criar uma conta, todos os preços e valores totais das ofertas são liberados imediatamente.</p>
+            </div>
+
+            <div class="auth-tabs" role="tablist" aria-label="Modo de autenticação">
+                <button class="auth-tab" id="auth-tab-login" type="button" role="tab" aria-selected="true">Entrar</button>
+                <button class="auth-tab" id="auth-tab-register" type="button" role="tab" aria-selected="false">Criar conta</button>
+            </div>
+
+            <form class="auth-form" id="login-form">
+                <label>
+                    E-mail
+                    <input id="login-email" name="email" type="email" maxlength="160" placeholder="contato@empresa.com.br" required autocomplete="email">
+                </label>
+                <label>
+                    Senha
+                    <input id="login-password" name="senha" type="password" minlength="6" maxlength="100" placeholder="Sua senha" required autocomplete="current-password">
+                </label>
+                <p class="auth-feedback" id="login-feedback" aria-live="polite"></p>
+                <button class="button button-accent auth-submit-btn" id="login-submit-btn" type="submit">Entrar e liberar valores <span aria-hidden="true">↗</span></button>
+                <p class="auth-switch">Ainda não tem conta? <button class="auth-switch-link" id="switch-to-register-btn" type="button">Criar conta grátis</button></p>
+            </form>
+
+            <form class="auth-form" id="register-form" hidden>
+                <div class="account-type-grid" role="radiogroup" aria-label="Tipo de conta">
+                    <label class="account-type-card selected" data-account-type="EMPRESA">
+                        <input type="radio" name="tipoConta" value="EMPRESA" checked>
+                        <span class="account-type-badge">PJ / CNPJ</span>
+                        <strong>Empresa (CNPJ e ME)</strong>
+                        <small>Empresas com CNPJ, Microempresas (ME), EPP e Ltda.</small>
+                    </label>
+                    <label class="account-type-card" data-account-type="INDIVIDUAL">
+                        <input type="radio" name="tipoConta" value="INDIVIDUAL">
+                        <span class="account-type-badge">MEI / PF</span>
+                        <strong>Comum, MEI e CPF</strong>
+                        <small>Microempreendedor Individual (MEI) e pessoa física com CPF.</small>
+                    </label>
+                </div>
+
+                <div class="form-row">
+                    <label>
+                        Enquadramento / Perfil
+                        <select id="register-perfil" name="perfilDocumento" required>
+                            <option value="CNPJ_ME">Microempresa (ME) — CNPJ</option>
+                            <option value="CNPJ_EMPRESA">Empresa (CNPJ / EPP / Ltda)</option>
+                        </select>
+                    </label>
+                    <label id="register-document-label">
+                        <span>CNPJ</span>
+                        <input id="register-documento" name="documento" type="text" maxlength="18" placeholder="00.000.000/0000-00" required autocomplete="off">
+                    </label>
+                </div>
+
+                <div class="form-row">
+                    <label id="register-name-label">
+                        <span>Razão social ou nome da empresa</span>
+                        <input id="register-nome" name="nome" type="text" maxlength="120" placeholder="Ex.: Metalúrgica Horizonte Ltda" required autocomplete="organization">
+                    </label>
+                    <label>
+                        E-mail de acesso
+                        <input id="register-email" name="email" type="email" maxlength="160" placeholder="voce@exemplo.com.br" required autocomplete="email">
+                    </label>
+                </div>
+
+                <div class="form-row form-row-three">
+                    <label>
+                        WhatsApp (opcional)
+                        <input id="register-whatsapp" name="whatsapp" type="tel" maxlength="20" placeholder="(11) 99999-9999" autocomplete="tel">
+                    </label>
+                    <label>
+                        Cidade (opcional)
+                        <input id="register-cidade" name="cidade" type="text" maxlength="80" placeholder="Ex.: Campinas">
+                    </label>
+                    <label>
+                        UF
+                        <select id="register-estado" name="estado">
+                            <option value="">--</option>
+                            <option value="AC">AC</option><option value="AL">AL</option><option value="AP">AP</option>
+                            <option value="AM">AM</option><option value="BA">BA</option><option value="CE">CE</option>
+                            <option value="DF">DF</option><option value="ES">ES</option><option value="GO">GO</option>
+                            <option value="MA">MA</option><option value="MT">MT</option><option value="MS">MS</option>
+                            <option value="MG">MG</option><option value="PA">PA</option><option value="PB">PB</option>
+                            <option value="PR">PR</option><option value="PE">PE</option><option value="PI">PI</option>
+                            <option value="RJ">RJ</option><option value="RN">RN</option><option value="RS">RS</option>
+                            <option value="RO">RO</option><option value="RR">RR</option><option value="SC">SC</option>
+                            <option value="SP">SP</option><option value="SE">SE</option><option value="TO">TO</option>
+                        </select>
+                    </label>
+                </div>
+
+                <label>
+                    Crie uma senha (mínimo 6 caracteres)
+                    <input id="register-password" name="senha" type="password" minlength="6" maxlength="100" placeholder="Mínimo 6 caracteres" required autocomplete="new-password">
+                </label>
+
+                <p class="auth-feedback" id="register-feedback" aria-live="polite"></p>
+                <button class="button button-accent auth-submit-btn" id="register-submit-btn" type="submit">Criar conta e liberar valores <span aria-hidden="true">↗</span></button>
+                <p class="auth-switch">Já tem cadastro? <button class="auth-switch-link" id="switch-to-login-btn" type="button">Entrar na conta</button></p>
+            </form>
         </div>
     </dialog>
 </body>

@@ -32,6 +32,7 @@ services:
       METALNEXO_RATE_LIMIT_PER_MIN: ${METALNEXO_RATE_LIMIT_PER_MIN:-15}
       METALNEXO_CORS_ALLOWED_ORIGINS: ${METALNEXO_CORS_ALLOWED_ORIGINS:-https://*.vercel.app}
       METALNEXO_SEED_ENABLED: ${METALNEXO_SEED_ENABLED:-false}
+      METALNEXO_AUTH_SECRET: ${METALNEXO_AUTH_SECRET:-metalnexo-docker-secret-troque}
     volumes:
       - metalnexo_uploads:/app/uploads
 

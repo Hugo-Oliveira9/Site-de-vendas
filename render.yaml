@@ -35,6 +35,8 @@ services:
         value: https://*.vercel.app
       - key: METALNEXO_SEED_ENABLED
         value: "false"
+      - key: METALNEXO_AUTH_SECRET
+        generateValue: true
 
 databases:
   - name: metalnexo-db

@@ -1,6 +1,10 @@
 package br.com.metalnexo.anuncio;
 
+import br.com.metalnexo.ContatoNormalizer;
 import br.com.metalnexo.storage.ImagemStorage;
+import br.com.metalnexo.usuario.AuthService;
+import br.com.metalnexo.usuario.Usuario;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -34,35 +38,44 @@ public class AnuncioController {
     private final AnuncioRepository repository;
     private final ImagemStorage imagemStorage;
     private final CodigoGerenciamentoService codigoService;
+    private final AuthService authService;
 
     public AnuncioController(
             AnuncioRepository repository,
             ImagemStorage imagemStorage,
-            CodigoGerenciamentoService codigoService) {
+            CodigoGerenciamentoService codigoService,
+            AuthService authService) {
         this.repository = repository;
         this.imagemStorage = imagemStorage;
         this.codigoService = codigoService;
+        this.authService = authService;
     }
 
     @GetMapping
-    public List<Anuncio> listar(
+    public List<AnuncioResponse> listar(
             @RequestParam(required = false) String busca,
             @RequestParam(required = false) String categoria,
             @RequestParam(required = false) String estado,
             @RequestParam(required = false) String tipoMetal,
             @RequestParam(required = false) String condicao,
             @RequestParam(defaultValue = "false") boolean incluirVendidos,
-            @RequestParam(required = false, defaultValue = "recentes") String ordenar) {
-        Pageable pageable = Pageable.unpaged(resolverOrdenacao(ordenar));
+            @RequestParam(required = false, defaultValue = "recentes") String ordenar,
+            HttpServletRequest httpRequest) {
+        Usuario usuario = authService.autenticarRequisicao(httpRequest).orElse(null);
+        Pageable pageable = Pageable.unpaged(resolverOrdenacao(ordenar, usuario != null));
         return repository.buscar(
-                normalizarBuscaLike(busca),
-                normalizarFiltroLower(categoria),
-                normalizarFiltroLower(estado),
-                normalizarFiltroLower(tipoMetal),
-                normalizarFiltroLower(condicao),
-                incluirVendidos,
-                StatusAnuncio.ATIVO,
-                pageable).getContent();
+                        normalizarBuscaLike(busca),
+                        normalizarFiltroLower(categoria),
+                        normalizarFiltroLower(estado),
+                        normalizarFiltroLower(tipoMetal),
+                        normalizarFiltroLower(condicao),
+                        incluirVendidos,
+                        StatusAnuncio.ATIVO,
+                        pageable)
+                .getContent()
+                .stream()
+                .map(anuncio -> AnuncioResponse.from(anuncio, usuario))
+                .toList();
     }
 
     @GetMapping("/paginado")
@@ -75,10 +88,12 @@ public class AnuncioController {
             @RequestParam(defaultValue = "false") boolean incluirVendidos,
             @RequestParam(required = false, defaultValue = "recentes") String ordenar,
             @RequestParam(defaultValue = "0") int pagina,
-            @RequestParam(defaultValue = "" + TAMANHO_PADRAO_PAGINA) int tamanho) {
+            @RequestParam(defaultValue = "" + TAMANHO_PADRAO_PAGINA) int tamanho,
+            HttpServletRequest httpRequest) {
+        Usuario usuario = authService.autenticarRequisicao(httpRequest).orElse(null);
         int paginaSegura = Math.max(0, pagina);
         int tamanhoSeguro = Math.clamp(tamanho, 1, TAMANHO_MAXIMO_PAGINA);
-        Pageable pageable = PageRequest.of(paginaSegura, tamanhoSeguro, resolverOrdenacao(ordenar));
+        Pageable pageable = PageRequest.of(paginaSegura, tamanhoSeguro, resolverOrdenacao(ordenar, usuario != null));
 
         Page<Anuncio> resultado = repository.buscar(
                 normalizarBuscaLike(busca),
@@ -89,18 +104,24 @@ public class AnuncioController {
                 incluirVendidos,
                 StatusAnuncio.ATIVO,
                 pageable);
-        return AnuncioPageResponse.from(resultado);
+        return AnuncioPageResponse.from(resultado, usuario);
     }
 
     @GetMapping("/{id}")
-    public Anuncio buscarPorId(@PathVariable Long id) {
-        return repository.findById(id)
+    public AnuncioResponse buscarPorId(@PathVariable Long id, HttpServletRequest httpRequest) {
+        Usuario usuario = authService.autenticarRequisicao(httpRequest).orElse(null);
+        Anuncio anuncio = repository.findById(id)
                 .orElseThrow(() -> new AnuncioNaoEncontradoException(id));
+        return AnuncioResponse.from(anuncio, usuario);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Anuncio criar(@Valid @RequestBody AnuncioRequest request) {
+    public AnuncioResponse criar(
+            @Valid @RequestBody AnuncioRequest request,
+            HttpServletRequest httpRequest) {
+        Usuario usuario = authService.autenticarRequisicao(httpRequest).orElse(null);
+
         Anuncio anuncio = new Anuncio(
                 request.titulo().trim(),
                 request.categoria().trim(),
@@ -111,28 +132,36 @@ public class AnuncioController {
                 request.cidade().trim(),
                 request.estado().trim().toUpperCase(Locale.ROOT),
                 request.vendedor().trim(),
-                normalizarWhatsapp(request.whatsapp()),
+                ContatoNormalizer.normalizarWhatsapp(request.whatsapp()),
                 normalizarFiltro(request.tipoMetal()),
                 normalizarFiltro(request.condicao()),
                 normalizarFiltro(request.modalidadeEntrega()));
+
+        if (usuario != null) {
+            anuncio.setUsuarioId(usuario.getId());
+            anuncio.setVendedorTipoConta(usuario.getPerfilDocumento().getRotuloCurto());
+        }
 
         String codigoGerenciamento = codigoService.gerarCodigo();
         anuncio.setCodigoGerenciamentoHash(codigoService.gerarHash(codigoGerenciamento));
         Anuncio salvo = repository.save(anuncio);
         salvo.definirCodigoGerenciamentoVisivel(codigoGerenciamento);
-        return salvo;
+        return AnuncioResponse.from(salvo, usuario);
     }
 
     @PatchMapping("/{id}/status")
-    public Anuncio atualizarStatus(
+    public AnuncioResponse atualizarStatus(
             @PathVariable Long id,
-            @Valid @RequestBody AtualizarStatusRequest request) {
+            @Valid @RequestBody AtualizarStatusRequest request,
+            HttpServletRequest httpRequest) {
+        Usuario usuario = authService.autenticarRequisicao(httpRequest).orElse(null);
         Anuncio anuncio = repository.findById(id)
                 .orElseThrow(() -> new AnuncioNaoEncontradoException(id));
 
-        validarCodigoGerenciamento(anuncio, request.codigo());
+        validarPermissaoGerenciamento(anuncio, usuario, request.codigo());
         anuncio.setStatus(request.status());
-        return repository.save(anuncio);
+        Anuncio atualizado = repository.save(anuncio);
+        return AnuncioResponse.from(atualizado, usuario);
     }
 
     @DeleteMapping("/{id}")
@@ -140,12 +169,14 @@ public class AnuncioController {
     public void excluir(
             @PathVariable Long id,
             @RequestHeader(name = "X-Codigo-Gerenciamento", required = false) String codigoHeader,
-            @RequestParam(name = "codigo", required = false) String codigoParam) {
+            @RequestParam(name = "codigo", required = false) String codigoParam,
+            HttpServletRequest httpRequest) {
+        Usuario usuario = authService.autenticarRequisicao(httpRequest).orElse(null);
         Anuncio anuncio = repository.findById(id)
                 .orElseThrow(() -> new AnuncioNaoEncontradoException(id));
 
         String codigo = codigoHeader != null && !codigoHeader.isBlank() ? codigoHeader : codigoParam;
-        validarCodigoGerenciamento(anuncio, codigo);
+        validarPermissaoGerenciamento(anuncio, usuario, codigo);
 
         String imagemUrl = anuncio.getImagemUrl();
         repository.delete(anuncio);
@@ -154,16 +185,12 @@ public class AnuncioController {
         }
     }
 
-    private void validarCodigoGerenciamento(Anuncio anuncio, String codigoInformado) {
-        if (!codigoService.corresponde(codigoInformado, anuncio.getCodigoGerenciamentoHash())) {
-            throw new CodigoAcessoInvalidoException();
-        }
-    }
-
     @PostMapping(value = "/{id}/imagem", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public Anuncio enviarImagem(
+    public AnuncioResponse enviarImagem(
             @PathVariable Long id,
-            @RequestParam("arquivo") MultipartFile arquivo) {
+            @RequestParam("arquivo") MultipartFile arquivo,
+            HttpServletRequest httpRequest) {
+        Usuario usuario = authService.autenticarRequisicao(httpRequest).orElse(null);
         Anuncio anuncio = repository.findById(id)
                 .orElseThrow(() -> new AnuncioNaoEncontradoException(id));
 
@@ -175,11 +202,23 @@ public class AnuncioController {
         if (imagemAnterior != null && !imagemAnterior.equals(novaUrl)) {
             imagemStorage.remover(imagemAnterior);
         }
-        return atualizado;
+        return AnuncioResponse.from(atualizado, usuario);
     }
 
-    private Sort resolverOrdenacao(String ordenar) {
-        if (ordenar == null) {
+    private void validarPermissaoGerenciamento(Anuncio anuncio, Usuario usuario, String codigoInformado) {
+        boolean ehProprietarioLogado = usuario != null
+                && anuncio.getUsuarioId() != null
+                && anuncio.getUsuarioId().equals(usuario.getId());
+        if (ehProprietarioLogado && (codigoInformado == null || codigoInformado.isBlank())) {
+            return;
+        }
+        if (!codigoService.corresponde(codigoInformado, anuncio.getCodigoGerenciamentoHash())) {
+            throw new CodigoAcessoInvalidoException();
+        }
+    }
+
+    private Sort resolverOrdenacao(String ordenar, boolean usuarioAutenticado) {
+        if (ordenar == null || !usuarioAutenticado) {
             return Sort.by(Sort.Order.desc("criadoEm"), Sort.Order.desc("id"));
         }
         return switch (ordenar.trim().toLowerCase(Locale.ROOT)) {
@@ -208,13 +247,5 @@ public class AnuncioController {
             return "";
         }
         return "%" + valor.trim().toLowerCase(Locale.ROOT) + "%";
-    }
-
-    private String normalizarWhatsapp(String whatsapp) {
-        String digitos = whatsapp.replaceAll("\\D", "");
-        if (digitos.length() == 10 || digitos.length() == 11) {
-            return "55" + digitos;
-        }
-        return digitos;
     }
 }
