@@ -1,5 +1,7 @@
 /target/
 /uploads/
+/oracleJdk-*/
+/jdk-*/
 /metalnexo.mv.db
 /metalnexo.trace.db
 .env

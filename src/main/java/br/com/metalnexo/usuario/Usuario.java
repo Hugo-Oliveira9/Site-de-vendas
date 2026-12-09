@@ -52,6 +52,13 @@ public class Usuario {
     @Column(name = "criado_em", nullable = false)
     private LocalDateTime criadoEm;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private PlanoUsuario plano = PlanoUsuario.GRATUITO;
+
+    @Column(name = "plano_premium_ate")
+    private LocalDateTime planoPremiumAte;
+
     protected Usuario() {
     }
 
@@ -80,6 +87,9 @@ public class Usuario {
     void definirDataDeCriacao() {
         if (criadoEm == null) {
             criadoEm = LocalDateTime.now();
+        }
+        if (plano == null) {
+            plano = PlanoUsuario.GRATUITO;
         }
     }
 
@@ -125,5 +135,26 @@ public class Usuario {
 
     public LocalDateTime getCriadoEm() {
         return criadoEm;
+    }
+
+    public PlanoUsuario getPlano() {
+        return plano != null ? plano : PlanoUsuario.GRATUITO;
+    }
+
+    public void setPlano(PlanoUsuario plano) {
+        this.plano = plano != null ? plano : PlanoUsuario.GRATUITO;
+    }
+
+    public LocalDateTime getPlanoPremiumAte() {
+        return planoPremiumAte;
+    }
+
+    public void setPlanoPremiumAte(LocalDateTime planoPremiumAte) {
+        this.planoPremiumAte = planoPremiumAte;
+    }
+
+    public boolean isPremiumAtivo(LocalDateTime agora) {
+        return getPlano() == PlanoUsuario.PREMIUM
+                && (planoPremiumAte == null || planoPremiumAte.isAfter(agora));
     }
 }

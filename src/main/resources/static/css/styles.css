@@ -321,6 +321,51 @@ h1, h2, p { margin-top: 0; }
 .auth-submit-btn:disabled { cursor: wait; opacity: .65; transform: none; }
 .auth-switch { margin: 2px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
 .auth-switch-link { padding: 0; border: 0; background: transparent; color: var(--ink); font-weight: 700; text-decoration: underline; cursor: pointer; }
+.header-premium-btn { border-color: #d7cb96; background: #fdf9e8; color: #5b4506; }
+.header-premium-btn.is-active { background: var(--deep); border-color: var(--deep); color: var(--accent); }
+.alert-count-badge { display: inline-grid; min-width: 18px; height: 18px; padding: 0 5px; place-items: center; border-radius: 999px; background: #b43624; color: white; font-size: 11px; font-weight: 700; }
+.alert-count-badge[hidden] { display: none; }
+.expiration-alert-banner { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 18px; padding: 16px 18px; border: 1px solid #e6b8ad; border-radius: 8px; background: #fdf3f0; }
+.expiration-alert-banner[hidden] { display: none; }
+.expiration-alert-icon { display: grid; flex: 0 0 auto; width: 40px; height: 40px; place-items: center; border-radius: 8px; background: #9c2f1f; color: white; font-size: 18px; }
+.expiration-alert-banner strong { display: block; margin-bottom: 2px; color: #6e1f14; font: 700 15px var(--font-heading); }
+.expiration-alert-banner p { margin: 0; color: #5f312a; font-size: 13px; line-height: 1.5; }
+.card-premium-badge { position: absolute; top: 12px; right: 12px; z-index: 2; padding: 5px 9px; border-radius: 4px; color: #362903; background: #f8e38a; border: 1px solid rgba(90, 68, 6, .22); font-size: 11px; font-weight: 800; letter-spacing: .3px; }
+.listing-card.is-sold .card-premium-badge { top: 44px; }
+.card-tag-expiry { background: #eef1ea; color: #354036; }
+.card-tag-warning { background: #fdeae5; color: #8f3426; font-weight: 700; }
+.form-validity-note { margin-top: 4px !important; color: #475447 !important; font-size: 11.5px !important; font-weight: 500; }
+.modal-premium-badge { padding: 5px 10px; border-radius: 4px; background: #f8e38a; color: #362903; font-size: 12px; font-weight: 800; }
+.modal-premium-badge[hidden], .modal-validity-strip[hidden] { display: none; }
+.modal-validity-strip { padding: 10px 12px; border-radius: 6px; border: 1px solid #e3e4dc; background: #f7f7f2; color: #354136; font-size: 12.5px; font-weight: 600; line-height: 1.45; }
+.modal-validity-strip.is-warning { border-color: #e6c699; background: #fdf7ec; color: #6b460d; }
+.modal-validity-strip.is-expired { border-color: #e2b8b0; background: #fdf2f0; color: #8f291c; }
+.modal-validity-strip.is-premium { border-color: #dfd090; background: #fdf9e8; color: #543e05; }
+.my-listings-modal { width: min(740px, calc(100% - 28px)); }
+.my-listings-summary { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.summary-pill { padding: 6px 12px; border-radius: 6px; background: #f3f3ee; color: var(--ink); font-size: 12.5px; font-weight: 700; }
+.summary-pill.is-warn { background: #fdf3e2; color: #734b09; }
+.summary-pill.is-danger { background: #fdf0ed; color: #8f291c; }
+.my-listings-list { display: grid; gap: 12px; }
+.my-listing-item { display: grid; gap: 10px; padding: 14px; border: 1px solid #e5e5dd; border-radius: 7px; background: #fafaf7; }
+.my-listing-item.is-expired { border-color: #e2b8b0; background: #fff8f6; }
+.my-listing-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.my-listing-top h3 { margin: 0 0 3px; font: 700 15px var(--font-heading); }
+.my-listing-meta { color: var(--muted); font-size: 12.5px; }
+.my-listing-status { padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; background: #e8efe2; color: #243825; }
+.my-listing-status.is-expired { background: #8f3426; color: white; }
+.my-listing-status.is-sold { background: #e5e5dd; color: #4e564e; }
+.my-listing-warning { margin: 0; font-size: 12.5px; font-weight: 600; color: #7a291d; }
+.my-listing-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.my-listing-actions .button { min-height: 36px; padding: 0 12px; font-size: 12.5px; }
+.plans-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+.plan-card { display: grid; gap: 8px; align-content: start; padding: 16px; border: 1px solid #deded6; border-radius: 8px; background: #fafaf7; }
+.plan-card-premium { border-color: var(--deep); background: #f3f7eb; }
+.plan-card strong { font: 800 17px var(--font-heading); color: var(--ink); }
+.plan-price { font: 800 26px var(--font-heading); color: #223523; }
+.plan-price small { font-size: 13px; font-weight: 500; color: var(--muted); }
+.plan-features { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 6px; color: #3d463e; font-size: 13px; line-height: 1.45; }
+.premium-cta-box { display: grid; gap: 10px; }
 .site-footer { border-top: 1px solid var(--line); }
 .footer-content { min-height: 82px; justify-content: space-between; gap: 20px; }
 .brand-footer .brand-mark { width: 30px; height: 30px; font-size: 15px; }
@@ -359,11 +404,11 @@ h1, h2, p { margin-top: 0; }
     .user-pill-badge { display: none; }
     .header-cta { min-height: 36px; padding-inline: 11px; font-size: 12px; }
     .header-cta span { font-size: 15px; }
-    .price-gate-banner { flex-direction: column; align-items: stretch; }
+    .price-gate-banner, .expiration-alert-banner { flex-direction: column; align-items: stretch; }
     .price-gate-actions { flex-wrap: wrap; }
     .price-gate-actions .button { flex: 1; }
     .auth-card { padding: 20px 16px; }
-    .account-type-grid { grid-template-columns: 1fr; }
+    .account-type-grid, .plans-grid { grid-template-columns: 1fr; }
     .hero { padding: 49px 0 35px; }
     .hero-layout { grid-template-columns: 1fr; gap: 35px; }
     .hero h1 { margin-top: 16px; font-size: clamp(42px, 12vw, 58px); letter-spacing: -3px; }

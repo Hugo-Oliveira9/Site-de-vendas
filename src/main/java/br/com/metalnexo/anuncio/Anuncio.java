@@ -116,6 +116,22 @@ public class Anuncio {
     @Column(name = "vendedor_tipo_conta", length = 30)
     private String vendedorTipoConta;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "plano_anuncio", nullable = false, length = 20)
+    private PlanoAnuncio planoAnuncio = PlanoAnuncio.BASICO;
+
+    @Column(name = "duracao_dias", nullable = false)
+    private Integer duracaoDias = 15;
+
+    @Column(name = "expira_em")
+    private LocalDateTime expiraEm;
+
+    @Column(name = "exclusao_prevista_em")
+    private LocalDateTime exclusaoPrevistaEm;
+
+    @Column(name = "aviso_expiracao_enviado_em")
+    private LocalDateTime avisoExpiracaoEnviadoEm;
+
     protected Anuncio() {
     }
 
@@ -152,6 +168,18 @@ public class Anuncio {
         }
         if (status == null) {
             status = StatusAnuncio.ATIVO;
+        }
+        if (planoAnuncio == null) {
+            planoAnuncio = PlanoAnuncio.BASICO;
+        }
+        if (duracaoDias == null || duracaoDias <= 0) {
+            duracaoDias = 15;
+        }
+        if (expiraEm == null) {
+            expiraEm = criadoEm.plusDays(duracaoDias);
+        }
+        if (exclusaoPrevistaEm == null) {
+            exclusaoPrevistaEm = expiraEm.plusDays(3);
         }
     }
 
@@ -273,5 +301,45 @@ public class Anuncio {
 
     public void setVendedorTipoConta(String vendedorTipoConta) {
         this.vendedorTipoConta = vendedorTipoConta;
+    }
+
+    public PlanoAnuncio getPlanoAnuncio() {
+        return planoAnuncio != null ? planoAnuncio : PlanoAnuncio.BASICO;
+    }
+
+    public void setPlanoAnuncio(PlanoAnuncio planoAnuncio) {
+        this.planoAnuncio = planoAnuncio != null ? planoAnuncio : PlanoAnuncio.BASICO;
+    }
+
+    public Integer getDuracaoDias() {
+        return duracaoDias != null ? duracaoDias : 15;
+    }
+
+    public void setDuracaoDias(Integer duracaoDias) {
+        this.duracaoDias = duracaoDias;
+    }
+
+    public LocalDateTime getExpiraEm() {
+        return expiraEm;
+    }
+
+    public void setExpiraEm(LocalDateTime expiraEm) {
+        this.expiraEm = expiraEm;
+    }
+
+    public LocalDateTime getExclusaoPrevistaEm() {
+        return exclusaoPrevistaEm;
+    }
+
+    public void setExclusaoPrevistaEm(LocalDateTime exclusaoPrevistaEm) {
+        this.exclusaoPrevistaEm = exclusaoPrevistaEm;
+    }
+
+    public LocalDateTime getAvisoExpiracaoEnviadoEm() {
+        return avisoExpiracaoEnviadoEm;
+    }
+
+    public void setAvisoExpiracaoEnviadoEm(LocalDateTime avisoExpiracaoEnviadoEm) {
+        this.avisoExpiracaoEnviadoEm = avisoExpiracaoEnviadoEm;
     }
 }

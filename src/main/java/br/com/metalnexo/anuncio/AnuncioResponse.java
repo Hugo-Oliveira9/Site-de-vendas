@@ -4,6 +4,7 @@ import br.com.metalnexo.usuario.Usuario;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 
 public record AnuncioResponse(
@@ -25,16 +26,36 @@ public record AnuncioResponse(
         String condicao,
         String modalidadeEntrega,
         StatusAnuncio status,
+        PlanoAnuncio planoAnuncio,
+        Integer duracaoDias,
+        LocalDateTime expiraEm,
+        LocalDateTime exclusaoPrevistaEm,
+        long diasRestantes,
+        long diasParaExclusao,
+        boolean emAvisoExpiracao,
         @JsonInclude(JsonInclude.Include.NON_NULL)
         String codigoGerenciamento,
         LocalDateTime criadoEm,
         boolean pertenceAoUsuario) {
 
     public static AnuncioResponse from(Anuncio anuncio, Usuario usuarioLogado) {
+        return from(anuncio, usuarioLogado, 3);
+    }
+
+    public static AnuncioResponse from(Anuncio anuncio, Usuario usuarioLogado, int diasAvisoPrevio) {
         boolean podeVerPreco = usuarioLogado != null;
         boolean pertenceAoUsuario = usuarioLogado != null
                 && anuncio.getUsuarioId() != null
                 && anuncio.getUsuarioId().equals(usuarioLogado.getId());
+
+        LocalDateTime agora = LocalDateTime.now();
+        long diasRestantes = calcularDiasRestantes(agora, anuncio.getExpiraEm());
+        long diasParaExclusao = calcularDiasRestantes(agora, anuncio.getExclusaoPrevistaEm());
+        StatusAnuncio statusEfetivo = anuncio.getStatus();
+        boolean emAvisoExpiracao = statusEfetivo == StatusAnuncio.EXPIRADO
+                || (statusEfetivo == StatusAnuncio.ATIVO
+                && anuncio.getExpiraEm() != null
+                && diasRestantes <= diasAvisoPrevio);
 
         return new AnuncioResponse(
                 anuncio.getId(),
@@ -54,9 +75,24 @@ public record AnuncioResponse(
                 anuncio.getTipoMetal(),
                 anuncio.getCondicao(),
                 anuncio.getModalidadeEntrega(),
-                anuncio.getStatus(),
+                statusEfetivo,
+                anuncio.getPlanoAnuncio(),
+                anuncio.getDuracaoDias(),
+                anuncio.getExpiraEm(),
+                anuncio.getExclusaoPrevistaEm(),
+                diasRestantes,
+                diasParaExclusao,
+                emAvisoExpiracao,
                 anuncio.getCodigoGerenciamento(),
                 anuncio.getCriadoEm(),
                 pertenceAoUsuario);
+    }
+
+    private static long calcularDiasRestantes(LocalDateTime agora, LocalDateTime destino) {
+        if (destino == null || !destino.isAfter(agora)) {
+            return 0;
+        }
+        long minutos = Duration.between(agora, destino).toMinutes();
+        return Math.max(1, (long) Math.ceil(minutos / 1440.0));
     }
 }

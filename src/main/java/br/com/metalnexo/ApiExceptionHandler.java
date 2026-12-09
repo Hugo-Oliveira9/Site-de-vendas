@@ -2,6 +2,8 @@ package br.com.metalnexo;
 
 import br.com.metalnexo.anuncio.AnuncioNaoEncontradoException;
 import br.com.metalnexo.anuncio.CodigoAcessoInvalidoException;
+import br.com.metalnexo.anuncio.PlanoPremiumNecessarioException;
+import br.com.metalnexo.usuario.AutenticacaoNecessariaException;
 import br.com.metalnexo.usuario.ConflitoCadastroException;
 import br.com.metalnexo.usuario.CredenciaisInvalidasException;
 import jakarta.validation.ConstraintViolationException;
@@ -83,9 +85,15 @@ public class ApiExceptionHandler {
         return new ApiErrorResponse(ex.getMessage(), Map.of());
     }
 
-    @ExceptionHandler(CredenciaisInvalidasException.class)
+    @ExceptionHandler({CredenciaisInvalidasException.class, AutenticacaoNecessariaException.class})
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
-    public ApiErrorResponse handleUnauthorized(CredenciaisInvalidasException ex) {
+    public ApiErrorResponse handleUnauthorized(RuntimeException ex) {
+        return new ApiErrorResponse(ex.getMessage(), Map.of());
+    }
+
+    @ExceptionHandler(PlanoPremiumNecessarioException.class)
+    @ResponseStatus(HttpStatus.PAYMENT_REQUIRED)
+    public ApiErrorResponse handlePaymentRequired(PlanoPremiumNecessarioException ex) {
         return new ApiErrorResponse(ex.getMessage(), Map.of());
     }
 

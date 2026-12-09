@@ -10,8 +10,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/styles.css?v=7">
-    <script src="/js/app.js?v=7" defer></script>
+    <link rel="stylesheet" href="/css/styles.css?v=8">
+    <script src="/js/app.js?v=8" defer></script>
 </head>
 <body>
     <header class="site-header">
@@ -25,11 +25,13 @@
                 <a class="nav-link" href="#como-funciona">Como funciona</a>
             </nav>
             <div class="header-actions">
+                <button class="button button-outline header-auth-btn header-premium-btn" id="open-premium-btn" type="button">★ Planos</button>
                 <div class="header-auth-group" id="auth-guest-actions">
                     <button class="button button-outline header-auth-btn" id="open-login-btn" type="button">Entrar</button>
                     <button class="button button-accent header-auth-btn" id="open-register-btn" type="button">Criar conta</button>
                 </div>
                 <div class="header-user-group" id="auth-user-actions" hidden>
+                    <button class="button button-outline header-auth-btn" id="open-my-listings-btn" type="button">Meus anúncios <span class="alert-count-badge" id="my-listings-alert-badge" hidden>0</span></button>
                     <div class="user-pill" title="Conta conectada">
                         <span class="user-pill-badge" id="user-pill-badge"></span>
                         <strong class="user-pill-name" id="user-pill-name"></strong>
@@ -164,6 +166,20 @@
                         <span>Mostrar vendidos</span>
                     </label>
                     <button class="clear-filters-btn" id="clear-filters-btn" type="button" hidden>Limpar filtros</button>
+                </div>
+
+                <div class="expiration-alert-banner" id="expiration-alert-banner" hidden>
+                    <div class="price-gate-copy">
+                        <span class="expiration-alert-icon" aria-hidden="true">⚠</span>
+                        <div>
+                            <strong id="expiration-alert-title">Aviso de vencimento de anúncio</strong>
+                            <p id="expiration-alert-text"></p>
+                        </div>
+                    </div>
+                    <div class="price-gate-actions">
+                        <button class="button button-dark" id="alert-open-my-listings-btn" type="button">Ver meus anúncios</button>
+                        <button class="button button-accent" id="alert-open-premium-btn" type="button">Plano Premium (60 dias)</button>
+                    </div>
                 </div>
 
                 <div class="price-gate-banner" id="price-gate-banner">
@@ -306,7 +322,10 @@
                         </div>
                     </div>
                     <div class="form-submit-row">
-                        <p id="form-message" aria-live="polite">Seus dados ficam visíveis para quem acessar o anúncio.</p>
+                        <div>
+                            <p id="form-message" aria-live="polite">Seus dados ficam visíveis para quem acessar o anúncio.</p>
+                            <p class="form-validity-note" id="form-validity-note">Validade padrão de 15 dias (Plano Premium dura 60 dias). Você será avisado antes da exclusão.</p>
+                        </div>
                         <button class="button button-accent" type="submit">Publicar anúncio <span aria-hidden="true">↗</span></button>
                     </div>
                     <div class="management-code-box" id="management-code-box" hidden>
@@ -314,6 +333,7 @@
                             <strong>Guarde seu código de gerenciamento</strong>
                             <a class="text-link" href="#anuncios">Ver no mural ↑</a>
                         </div>
+                        <p id="management-expiry-info"></p>
                         <p>Use este código nos detalhes do anúncio para marcar o lote como <strong>Vendido</strong> ou excluí-lo quando quiser.</p>
                         <div class="management-code-row">
                             <code id="management-code-value"></code>
@@ -343,10 +363,12 @@
             <div class="modal-content">
                 <div class="modal-header-meta">
                     <span class="modal-badge" id="modal-category"></span>
+                    <span class="modal-premium-badge" id="modal-premium-badge" hidden>★ Premium</span>
                     <span class="modal-status-badge" id="modal-status-badge" hidden>Vendido</span>
                     <span class="modal-date" id="modal-date"></span>
                 </div>
                 <h2 class="modal-title" id="modal-title"></h2>
+                <div class="modal-validity-strip" id="modal-validity-strip" hidden></div>
                 <div class="modal-pricing" id="modal-pricing">
                     <div class="modal-unit-price">
                         <strong id="modal-price"></strong>
@@ -387,6 +409,7 @@
                         <p class="manage-owner-note" id="manage-owner-note" hidden>Você publicou este anúncio com sua conta e pode gerenciar sem digitar o código.</p>
                         <div class="manage-buttons">
                             <button class="button button-dark manage-btn" id="manage-toggle-status-btn" type="button">Marcar como vendido</button>
+                            <button class="button button-accent manage-btn" id="manage-extend-premium-btn" type="button">Estender +60 dias (Premium)</button>
                             <button class="button button-danger-outline manage-btn" id="manage-delete-btn" type="button">Excluir anúncio</button>
                         </div>
                         <p class="manage-feedback" id="manage-feedback" aria-live="polite"></p>
@@ -500,6 +523,56 @@
                 <button class="button button-accent auth-submit-btn" id="register-submit-btn" type="submit">Criar conta e liberar valores <span aria-hidden="true">↗</span></button>
                 <p class="auth-switch">Já tem cadastro? <button class="auth-switch-link" id="switch-to-login-btn" type="button">Entrar na conta</button></p>
             </form>
+        </div>
+    </dialog>
+
+    <dialog class="auth-modal my-listings-modal" id="my-listings-modal" aria-labelledby="my-listings-title">
+        <div class="auth-card">
+            <button class="modal-close" id="my-listings-close" type="button" aria-label="Fechar meus anúncios">×</button>
+            <div class="auth-header">
+                <span class="eyebrow">GESTÃO E PRAZOS</span>
+                <h2 id="my-listings-title">Meus anúncios<span class="heading-dot">.</span></h2>
+                <p>Acompanhe quantos dias restam antes do vencimento e renove com o Plano Premium antes da exclusão automática.</p>
+            </div>
+            <div class="my-listings-summary" id="my-listings-summary"></div>
+            <div class="my-listings-list" id="my-listings-list"></div>
+        </div>
+    </dialog>
+
+    <dialog class="auth-modal" id="premium-modal" aria-labelledby="premium-modal-title">
+        <div class="auth-card">
+            <button class="modal-close" id="premium-modal-close" type="button" aria-label="Fechar planos">×</button>
+            <div class="auth-header">
+                <span class="eyebrow">PLANOS METALNEXO</span>
+                <h2 id="premium-modal-title">Mais dias no mural com o Plano Premium<span class="heading-dot">.</span></h2>
+                <p id="premium-modal-subtitle">Escolha a duração ideal para suas ofertas metálicas.</p>
+            </div>
+            <div class="plans-grid">
+                <div class="plan-card">
+                    <span class="account-type-badge">Plano Básico</span>
+                    <strong>Gratuito</strong>
+                    <div class="plan-price">R$ 0<small>/anúncio</small></div>
+                    <ul class="plan-features">
+                        <li id="plan-basic-days">15 dias ativo no mural</li>
+                        <li id="plan-basic-warn">Aviso 3 dias antes de vencer</li>
+                        <li id="plan-basic-grace">3 dias de aviso antes de apagar</li>
+                    </ul>
+                </div>
+                <div class="plan-card plan-card-premium">
+                    <span class="account-type-badge">★ Recomendado</span>
+                    <strong>Plano Premium</strong>
+                    <div class="plan-price" id="plan-premium-price">R$ 29,90<small>/mês</small></div>
+                    <ul class="plan-features">
+                        <li id="plan-premium-days">60 dias por anúncio (4× mais tempo)</li>
+                        <li>Renove anúncios prestes a expirar ou apagados</li>
+                        <li>Selo ★ Destaque Premium nos cards</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="premium-cta-box">
+                <p class="auth-feedback" id="premium-feedback" aria-live="polite"></p>
+                <button class="button button-accent auth-submit-btn" id="subscribe-premium-btn" type="button">Assinar Plano Premium <span aria-hidden="true">↗</span></button>
+            </div>
         </div>
     </dialog>
 </body>

@@ -14,9 +14,9 @@ public record AnuncioPageResponse(
         boolean temProxima,
         boolean temAnterior) {
 
-    public static AnuncioPageResponse from(Page<Anuncio> page, Usuario usuarioLogado) {
+    public static AnuncioPageResponse from(Page<Anuncio> page, Usuario usuarioLogado, int diasAvisoPrevio) {
         List<AnuncioResponse> itens = page.getContent().stream()
-                .map(anuncio -> AnuncioResponse.from(anuncio, usuarioLogado))
+                .map(anuncio -> AnuncioResponse.from(anuncio, usuarioLogado, diasAvisoPrevio))
                 .toList();
         return new AnuncioPageResponse(
                 itens,

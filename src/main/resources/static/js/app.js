@@ -56,11 +56,41 @@ const manageCodeLabel = document.querySelector("#manage-code-label");
 const manageOwnerNote = document.querySelector("#manage-owner-note");
 const manageCodeInput = document.querySelector("#manage-code-input");
 const manageToggleStatusBtn = document.querySelector("#manage-toggle-status-btn");
+const manageExtendPremiumBtn = document.querySelector("#manage-extend-premium-btn");
 const manageDeleteBtn = document.querySelector("#manage-delete-btn");
 const manageFeedback = document.querySelector("#manage-feedback");
 const modalPricing = document.querySelector("#modal-pricing");
 const modalPricingLocked = document.querySelector("#modal-pricing-locked");
 const modalUnlockPriceBtn = document.querySelector("#modal-unlock-price-btn");
+const modalPremiumBadge = document.querySelector("#modal-premium-badge");
+const modalValidityStrip = document.querySelector("#modal-validity-strip");
+const formValidityNote = document.querySelector("#form-validity-note");
+const managementExpiryInfo = document.querySelector("#management-expiry-info");
+
+const openPremiumBtn = document.querySelector("#open-premium-btn");
+const openMyListingsBtn = document.querySelector("#open-my-listings-btn");
+const myListingsAlertBadge = document.querySelector("#my-listings-alert-badge");
+const expirationAlertBanner = document.querySelector("#expiration-alert-banner");
+const expirationAlertTitle = document.querySelector("#expiration-alert-title");
+const expirationAlertText = document.querySelector("#expiration-alert-text");
+const alertOpenMyListingsBtn = document.querySelector("#alert-open-my-listings-btn");
+const alertOpenPremiumBtn = document.querySelector("#alert-open-premium-btn");
+
+const myListingsModal = document.querySelector("#my-listings-modal");
+const myListingsClose = document.querySelector("#my-listings-close");
+const myListingsSummary = document.querySelector("#my-listings-summary");
+const myListingsList = document.querySelector("#my-listings-list");
+
+const premiumModal = document.querySelector("#premium-modal");
+const premiumModalClose = document.querySelector("#premium-modal-close");
+const premiumModalSubtitle = document.querySelector("#premium-modal-subtitle");
+const planBasicDays = document.querySelector("#plan-basic-days");
+const planBasicWarn = document.querySelector("#plan-basic-warn");
+const planBasicGrace = document.querySelector("#plan-basic-grace");
+const planPremiumPrice = document.querySelector("#plan-premium-price");
+const planPremiumDays = document.querySelector("#plan-premium-days");
+const premiumFeedback = document.querySelector("#premium-feedback");
+const subscribePremiumBtn = document.querySelector("#subscribe-premium-btn");
 
 const authGuestActions = document.querySelector("#auth-guest-actions");
 const authUserActions = document.querySelector("#auth-user-actions");
@@ -137,6 +167,16 @@ let previewObjectUrl = null;
 let currentModalAnuncio = null;
 let currentUser = null;
 let pendingUnlockAnuncioId = null;
+let plansConfig = {
+    diasBasico: 15,
+    diasPremium: 60,
+    diasAvisoPrevio: 3,
+    diasCarenciaExclusao: 3,
+    precoPremiumMensal: "29.90",
+    checkoutConfigurado: false,
+    checkoutUrl: ""
+};
+let myListingsCache = null;
 const anunciosById = new Map();
 
 const ACCOUNT_PROFILE_OPTIONS = {
@@ -221,6 +261,9 @@ function renderCardMedia(anuncio, showBadges = true) {
     const soldBadgeHtml = showBadges && anuncio.status === "VENDIDO"
         ? '<span class="card-sold-badge">Vendido</span>'
         : "";
+    const premiumBadgeHtml = showBadges && anuncio.planoAnuncio === "PREMIUM"
+        ? '<span class="card-premium-badge">★ Premium</span>'
+        : "";
 
     if (anuncio.imagemUrl) {
         return `
@@ -228,6 +271,7 @@ function renderCardMedia(anuncio, showBadges = true) {
                 <img class="card-photo" src="${escapeHtml(mediaUrl(anuncio.imagemUrl))}" alt="${escapeHtml(anuncio.titulo)}" loading="lazy">
                 ${badgeHtml}
                 ${soldBadgeHtml}
+                ${premiumBadgeHtml}
             </div>`;
     }
 
@@ -236,6 +280,7 @@ function renderCardMedia(anuncio, showBadges = true) {
             <span>${letter}</span>
             ${badgeHtml}
             ${soldBadgeHtml}
+            ${premiumBadgeHtml}
         </div>`;
 }
 
@@ -247,6 +292,12 @@ function renderCardTags(anuncio) {
     [anuncio.tipoMetal, anuncio.condicao].filter(Boolean).forEach((tag) => {
         pills.push(`<span class="card-tag">${escapeHtml(tag)}</span>`);
     });
+    if (anuncio.status === "ATIVO" && anuncio.expiraEm) {
+        const dias = Number(anuncio.diasRestantes ?? 0);
+        const cls = anuncio.emAvisoExpiracao ? "card-tag card-tag-warning" : "card-tag card-tag-expiry";
+        const label = dias <= 1 ? "Expira hoje" : `${dias}d restantes`;
+        pills.push(`<span class="${cls}">⏳ ${escapeHtml(label)}</span>`);
+    }
     if (!pills.length) return "";
     return `<div class="card-tags">${pills.join("")}</div>`;
 }
@@ -301,6 +352,45 @@ function renderModalStatus(anuncio) {
     }
 }
 
+function formatShortDate(iso) {
+    if (!iso) return "";
+    return dateFormatter.format(new Date(iso));
+}
+
+function renderModalValidity(anuncio) {
+    if (modalPremiumBadge) {
+        modalPremiumBadge.hidden = anuncio.planoAnuncio !== "PREMIUM";
+    }
+    if (!modalValidityStrip) return;
+    modalValidityStrip.className = "modal-validity-strip";
+
+    if (!anuncio.expiraEm) {
+        modalValidityStrip.hidden = true;
+        return;
+    }
+
+    modalValidityStrip.hidden = false;
+    const expiraTexto = formatShortDate(anuncio.expiraEm);
+    const exclusaoTexto = formatShortDate(anuncio.exclusaoPrevistaEm);
+
+    if (anuncio.status === "EXPIRADO") {
+        const diasExcl = Number(anuncio.diasParaExclusao ?? 0);
+        modalValidityStrip.classList.add("is-expired");
+        modalValidityStrip.textContent = `🚨 Anúncio expirado! Será apagado automaticamente em ${diasExcl} dia(s) (${exclusaoTexto}). Estenda para 60 dias com o Plano Premium.`;
+    } else if (anuncio.status === "VENDIDO") {
+        modalValidityStrip.textContent = `Lote marcado como vendido · exclusão automática prevista após ${exclusaoTexto}.`;
+    } else if (anuncio.emAvisoExpiracao) {
+        const dias = Number(anuncio.diasRestantes ?? 0);
+        modalValidityStrip.classList.add("is-warning");
+        modalValidityStrip.textContent = `⚠ Expira em ${dias} dia(s) (${expiraTexto}). Se não renovar, será apagado em ${exclusaoTexto}.`;
+    } else if (anuncio.planoAnuncio === "PREMIUM") {
+        modalValidityStrip.classList.add("is-premium");
+        modalValidityStrip.textContent = `★ Plano Premium · ${anuncio.diasRestantes} dia(s) restante(s) (válido até ${expiraTexto}).`;
+    } else {
+        modalValidityStrip.textContent = `⏳ Plano Básico (${anuncio.duracaoDias || 15} dias) · ${anuncio.diasRestantes} dia(s) restante(s) até ${expiraTexto}.`;
+    }
+}
+
 function openListingModal(anuncio) {
     if (!listingModal) return;
     currentModalAnuncio = anuncio;
@@ -311,6 +401,7 @@ function openListingModal(anuncio) {
         ? `Publicado em ${dateFormatter.format(new Date(anuncio.criadoEm))}`
         : "";
     modalTitle.textContent = anuncio.titulo;
+    renderModalValidity(anuncio);
     const priceHidden = Boolean(anuncio.precoOculto || anuncio.preco === null || anuncio.preco === undefined);
     if (modalPricing && modalPricingLocked) {
         modalPricing.hidden = priceHidden;
@@ -823,11 +914,15 @@ listingForm.addEventListener("submit", async (event) => {
         if (created?.codigoGerenciamento && managementCodeBox && managementCodeValue) {
             saveManagementCodeLocally(created.id, created.codigoGerenciamento);
             managementCodeValue.textContent = created.codigoGerenciamento;
+            if (managementExpiryInfo && created.expiraEm) {
+                managementExpiryInfo.textContent = `Válido até ${formatShortDate(created.expiraEm)} (${created.duracaoDias || 15} dias). Se vencer sem renovação, será excluído em ${formatShortDate(created.exclusaoPrevistaEm)}.`;
+            }
             managementCodeBox.hidden = false;
         }
 
         resetAllFilters();
         await loadListings();
+        await refreshMyListingsStatus();
         if (managementCodeBox && !managementCodeBox.hidden) {
             managementCodeBox.scrollIntoView({ behavior: "smooth", block: "center" });
         } else {
@@ -971,6 +1066,22 @@ function updateAuthUi() {
         if (userPillBadge) userPillBadge.textContent = currentUser.perfilRotulo || currentUser.tipoConta;
         if (userPillName) userPillName.textContent = currentUser.nome;
         prefillListingFormFromUser(currentUser);
+    } else if (expirationAlertBanner) {
+        expirationAlertBanner.hidden = true;
+    }
+
+    if (openPremiumBtn) {
+        const isPremium = Boolean(currentUser?.premiumAtivo);
+        openPremiumBtn.classList.toggle("is-active", isPremium);
+        openPremiumBtn.textContent = isPremium ? "★ Premium ativo" : "★ Planos";
+    }
+
+    if (formValidityNote) {
+        if (currentUser?.premiumAtivo) {
+            formValidityNote.textContent = `★ Plano Premium ativo: seus novos anúncios duram ${plansConfig.diasPremium} dias.`;
+        } else {
+            formValidityNote.textContent = `Validade padrão de ${plansConfig.diasBasico} dias (Plano Premium dura ${plansConfig.diasPremium} dias). Você será avisado antes da exclusão.`;
+        }
     }
 
     if (sortFilter) {
@@ -1015,7 +1126,199 @@ async function handleAuthSuccess(authData) {
     const targetId = pendingUnlockAnuncioId;
     pendingUnlockAnuncioId = null;
     await loadListings();
+    await refreshMyListingsStatus();
     await refreshOpenModalIfNeeded(targetId);
+}
+
+async function fetchPlansConfig() {
+    try {
+        const response = await fetch(apiUrl("/api/planos"));
+        if (!response.ok) return;
+        const data = await response.json();
+        plansConfig = { ...plansConfig, ...data };
+        if (planBasicDays) planBasicDays.textContent = `${plansConfig.diasBasico} dias ativo no mural`;
+        if (planBasicWarn) planBasicWarn.textContent = `Aviso ${plansConfig.diasAvisoPrevio} dias antes de vencer`;
+        if (planBasicGrace) planBasicGrace.textContent = `${plansConfig.diasCarenciaExclusao} dias de aviso antes de apagar`;
+        if (planPremiumDays) planPremiumDays.textContent = `${plansConfig.diasPremium} dias por anúncio (4× mais tempo)`;
+        if (planPremiumPrice) {
+            const precoNum = Number(plansConfig.precoPremiumMensal);
+            const precoFmt = Number.isFinite(precoNum) ? priceFormatter.format(precoNum) : `R$ ${plansConfig.precoPremiumMensal}`;
+            planPremiumPrice.innerHTML = `${escapeHtml(precoFmt)}<small>/mês</small>`;
+        }
+        updateAuthUi();
+    } catch {
+        // Mantém padrões locais
+    }
+}
+
+async function refreshMyListingsStatus() {
+    if (!currentUser) {
+        myListingsCache = null;
+        if (myListingsAlertBadge) myListingsAlertBadge.hidden = true;
+        if (expirationAlertBanner) expirationAlertBanner.hidden = true;
+        return;
+    }
+    try {
+        const response = await fetch(apiUrl("/api/anuncios/meus"));
+        if (!response.ok) return;
+        const data = await response.json();
+        myListingsCache = data;
+        const totalAlertas = (data.expiradosCount || 0) + (data.expirandoEmBreveCount || 0);
+
+        if (myListingsAlertBadge) {
+            myListingsAlertBadge.textContent = String(totalAlertas);
+            myListingsAlertBadge.hidden = totalAlertas === 0;
+        }
+        if (expirationAlertBanner) {
+            expirationAlertBanner.hidden = totalAlertas === 0;
+            if (totalAlertas > 0) {
+                if (expirationAlertTitle) {
+                    expirationAlertTitle.textContent = data.expiradosCount > 0
+                        ? `Atenção: ${data.expiradosCount} anúncio(s) expirado(s) aguardando exclusão!`
+                        : `Aviso: ${data.expirandoEmBreveCount} anúncio(s) perto do vencimento`;
+                }
+                if (expirationAlertText) {
+                    expirationAlertText.textContent = data.expiradosCount > 0
+                        ? "Anúncios expirados saem do mural e são apagados automaticamente após o período de carência. Renove com o Plano Premium para manter no ar por +60 dias."
+                        : "Seus anúncios estão próximos da data limite. Após expirar, entram em aviso de exclusão automática.";
+                }
+            }
+        }
+        if (myListingsModal?.open) {
+            renderMyListingsModal(data);
+        }
+    } catch {
+        // Ignora falha silenciosa de atualização de alertas
+    }
+}
+
+function renderMyListingsModal(data) {
+    if (!myListingsSummary || !myListingsList) return;
+    const itens = data?.itens || [];
+    myListingsSummary.innerHTML = `
+        <span class="summary-pill">Total: ${data?.totalItens || 0}</span>
+        <span class="summary-pill">Ativos: ${data?.ativosCount || 0}</span>
+        <span class="summary-pill is-warn">Expirando: ${data?.expirandoEmBreveCount || 0}</span>
+        <span class="summary-pill is-danger">Expirados p/ apagar: ${data?.expiradosCount || 0}</span>
+    `;
+
+    if (!itens.length) {
+        myListingsList.innerHTML = '<div class="empty-state"><strong>Você ainda não publicou anúncios com esta conta.</strong>Use o formulário abaixo para publicar seu primeiro lote.</div>';
+        return;
+    }
+
+    myListingsList.innerHTML = itens.map((item) => {
+        const isExpired = item.status === "EXPIRADO";
+        const isSold = item.status === "VENDIDO";
+        const statusCls = isExpired ? "is-expired" : (isSold ? "is-sold" : "");
+        const statusLabel = isExpired ? "Expirado · Apagando" : item.status;
+        const expiraTexto = formatShortDate(item.expiraEm);
+        const exclusaoTexto = formatShortDate(item.exclusaoPrevistaEm);
+        let warningHtml = "";
+        if (isExpired) {
+            warningHtml = `<p class="my-listing-warning">🚨 Prazo encerrado em ${expiraTexto}. Será apagado automaticamente em ${item.diasParaExclusao} dia(s) (${exclusaoTexto}).</p>`;
+        } else if (item.emAvisoExpiracao && item.status === "ATIVO") {
+            warningHtml = `<p class="my-listing-warning">⚠ Faltam ${item.diasRestantes} dia(s) para vencer (${expiraTexto}). Exclusão automática prevista em ${exclusaoTexto}.</p>`;
+        }
+
+        const canExtend = item.status !== "VENDIDO";
+        return `
+            <article class="my-listing-item ${isExpired ? "is-expired" : ""}" data-my-anuncio-id="${item.id}">
+                <div class="my-listing-top">
+                    <div>
+                        <h3>${escapeHtml(item.titulo)} ${item.planoAnuncio === "PREMIUM" ? "★" : ""}</h3>
+                        <div class="my-listing-meta">${escapeHtml(item.categoria)} · ${escapeHtml(item.cidade)} - ${escapeHtml(item.estado)} · Expira em ${escapeHtml(expiraTexto)}</div>
+                    </div>
+                    <span class="my-listing-status ${statusCls}">${escapeHtml(statusLabel)}</span>
+                </div>
+                ${warningHtml}
+                <div class="my-listing-actions">
+                    <button class="button button-outline" type="button" data-my-action="open" data-id="${item.id}">Abrir detalhes</button>
+                    ${canExtend ? `<button class="button button-accent" type="button" data-my-action="extend" data-id="${item.id}">Estender +${plansConfig.diasPremium}d (Premium)</button>` : ""}
+                    <button class="button button-danger-outline" type="button" data-my-action="delete" data-id="${item.id}">Excluir</button>
+                </div>
+            </article>
+        `;
+    }).join("");
+}
+
+async function openMyListingsModal() {
+    if (!myListingsModal) return;
+    if (!currentUser) {
+        openAuthModal("login");
+        return;
+    }
+    if (!myListingsModal.open) {
+        myListingsModal.showModal();
+    }
+    await refreshMyListingsStatus();
+    if (myListingsCache) {
+        renderMyListingsModal(myListingsCache);
+    }
+}
+
+function openPremiumModal() {
+    if (!premiumModal) return;
+    if (premiumFeedback) {
+        premiumFeedback.textContent = "";
+        delete premiumFeedback.dataset.state;
+    }
+    if (premiumModalSubtitle) {
+        premiumModalSubtitle.textContent = currentUser?.premiumAtivo
+            ? "Seu Plano Premium já está ativo! Você pode publicar por 60 dias e renovar seus anúncios."
+            : "Assine o Plano Premium para estender seus anúncios para 60 dias e evitar que sejam apagados.";
+    }
+    if (subscribePremiumBtn) {
+        subscribePremiumBtn.disabled = false;
+        subscribePremiumBtn.textContent = currentUser?.premiumAtivo
+            ? "Plano Premium já ativo ✓"
+            : "Assinar Plano Premium ↗";
+    }
+    if (!premiumModal.open) {
+        premiumModal.showModal();
+    }
+}
+
+async function tryExtendListingToPremium(anuncioId) {
+    if (!currentUser) {
+        openAuthModal("login", anuncioId);
+        return;
+    }
+    if (!currentUser.premiumAtivo) {
+        openPremiumModal();
+        if (premiumFeedback) {
+            premiumFeedback.textContent = "Para estender um anúncio por +60 dias, é necessário ter o Plano Premium ativo.";
+            premiumFeedback.dataset.state = "error";
+        }
+        return;
+    }
+    try {
+        const response = await fetch(apiUrl(`/api/anuncios/${anuncioId}/renovar`), { method: "POST" });
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+            if (response.status === 402) {
+                openPremiumModal();
+                return;
+            }
+            throw new Error(data?.message || "Não foi possível renovar o anúncio.");
+        }
+        if (currentModalAnuncio && String(currentModalAnuncio.id) === String(anuncioId)) {
+            openListingModal(data);
+        }
+        await loadListings();
+        await refreshMyListingsStatus();
+        if (manageFeedback && listingModal?.open) {
+            manageFeedback.textContent = `Anúncio estendido para ${plansConfig.diasPremium} dias (Plano Premium)!`;
+            manageFeedback.dataset.state = "success";
+        }
+    } catch (error) {
+        if (manageFeedback && listingModal?.open) {
+            manageFeedback.textContent = error.message;
+            manageFeedback.dataset.state = "error";
+        } else {
+            window.alert(error.message);
+        }
+    }
 }
 
 async function fetchCurrentUser() {
@@ -1154,10 +1457,89 @@ if (logoutBtn) {
             updateAuthUi();
             logoutBtn.disabled = false;
             await loadListings();
+            await refreshMyListingsStatus();
             await refreshOpenModalIfNeeded();
         }
     });
 }
 
+if (manageExtendPremiumBtn) {
+    manageExtendPremiumBtn.addEventListener("click", () => {
+        if (!currentModalAnuncio) return;
+        tryExtendListingToPremium(currentModalAnuncio.id);
+    });
+}
+
+if (openMyListingsBtn) openMyListingsBtn.addEventListener("click", openMyListingsModal);
+if (alertOpenMyListingsBtn) alertOpenMyListingsBtn.addEventListener("click", openMyListingsModal);
+if (myListingsClose) myListingsClose.addEventListener("click", () => myListingsModal?.close());
+if (myListingsModal) {
+    myListingsModal.addEventListener("click", (event) => {
+        if (event.target === myListingsModal) myListingsModal.close();
+    });
+}
+if (myListingsList) {
+    myListingsList.addEventListener("click", async (event) => {
+        const btn = event.target.closest("[data-my-action]");
+        if (!btn) return;
+        const action = btn.dataset.myAction;
+        const id = btn.dataset.id;
+        if (action === "open") {
+            const item = (myListingsCache?.itens || []).find((i) => String(i.id) === String(id));
+            if (item) {
+                myListingsModal?.close();
+                openListingModal(item);
+            }
+        } else if (action === "extend") {
+            await tryExtendListingToPremium(id);
+        } else if (action === "delete") {
+            if (!window.confirm("Excluir este anúncio permanentemente?")) return;
+            const resp = await fetch(apiUrl(`/api/anuncios/${id}`), { method: "DELETE" });
+            if (resp.ok) {
+                await loadListings();
+                await refreshMyListingsStatus();
+            }
+        }
+    });
+}
+
+if (openPremiumBtn) openPremiumBtn.addEventListener("click", openPremiumModal);
+if (alertOpenPremiumBtn) alertOpenPremiumBtn.addEventListener("click", openPremiumModal);
+if (premiumModalClose) premiumModalClose.addEventListener("click", () => premiumModal?.close());
+if (premiumModal) {
+    premiumModal.addEventListener("click", (event) => {
+        if (event.target === premiumModal) premiumModal.close();
+    });
+}
+if (subscribePremiumBtn) {
+    subscribePremiumBtn.addEventListener("click", () => {
+        if (!currentUser) {
+            premiumModal?.close();
+            openAuthModal("register");
+            return;
+        }
+        if (currentUser.premiumAtivo) {
+            if (premiumFeedback) {
+                premiumFeedback.textContent = "Sua conta já está com o Plano Premium ativo.";
+                premiumFeedback.dataset.state = "success";
+            }
+            return;
+        }
+        if (plansConfig.checkoutConfigurado && plansConfig.checkoutUrl) {
+            window.open(plansConfig.checkoutUrl, "_blank", "noopener,noreferrer");
+            return;
+        }
+        if (premiumFeedback) {
+            premiumFeedback.textContent = "Para receber pagamentos reais da assinatura Premium, conecte o provedor Stripe (METALNEXO_STRIPE_CHECKOUT_URL) nas configurações do projeto.";
+            premiumFeedback.dataset.state = "error";
+        }
+    });
+}
+
 syncRegisterAccountType("EMPRESA");
-fetchCurrentUser().then(() => loadListings().then(openAnuncioFromUrlIfPresent));
+fetchPlansConfig();
+fetchCurrentUser().then(async () => {
+    await loadListings();
+    await refreshMyListingsStatus();
+    await openAnuncioFromUrlIfPresent();
+});
